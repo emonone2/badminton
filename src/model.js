@@ -1,3 +1,4 @@
+import { uniform, rackets } from './equipment.js'
 import { plantLeg } from './footwork.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import athleteModel from './assets/athlete.glb'
@@ -64,16 +65,20 @@ export function rod(parent, color, from, to, r, r2 = r) {
   m.quaternion.setFromUnitVectors(V(0, 1, 0), delta.normalize())
   return m
 }
-function racket(p, color) {
+const hoops = rackets.map(({ thickness }) => new T.TorusGeometry(0.126, 0.012 * thickness, 8, 44))
+function racket(p) {
+  const color = new T.MeshBasicMaterial()
+
   rod(p, 0x171525, V(0, -0.075, 0), V(0, 0.116, 0), 0.019)
   rod(p, color, V(0, 0.116, 0), V(0, 0.382, 0), 0.009, 0.006)
   rod(p, 0x252133, V(0, 0.2, 0), V(0, 0.364, 0), 0.006)
-  let ring = shape(p, new T.TorusGeometry(0.126, 0.008, 8, 44), color, 0, 0.531, 0)
+  const head = group(p)
+  const ring = shape(head, hoops[0], color, 0, 0.531, 0)
   ring.scale.y = 1.36
-  let rim = shape(p, new T.TorusGeometry(0.118, 0.004, 6, 40), 0x211828, 0, 0.531, 0)
+  const rim = shape(head, new T.TorusGeometry(0.118, 0.004, 6, 40), 0x211828, 0, 0.531, 0)
   rim.scale.y = 1.36
   decal(
-    p,
+    head,
     graphic(128, 160, (ctx, w, h) => {
       ctx.beginPath()
       ctx.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, 7)
@@ -92,6 +97,11 @@ function racket(p, color) {
     0.24,
     0.32,
   )
+  return ({ frame, racket }) => {
+    color.color.setHex(frame)
+    head.scale.x = rackets[racket].width
+    ring.geometry = hoops[racket]
+  }
 }
 
 // The GLBs use local joint pivots. U encodes a uniform/skin palette slot,
@@ -123,6 +133,12 @@ export function rig(crowd = false) {
   }
 }
 export function kit(geo, a) {
+  const g = geo.clone()
+  g.setAttribute('color', new T.BufferAttribute(new Float32Array(geo.attributes.uv.count * 3), 3))
+  tint(g, a)
+  return g
+}
+function tint(geo, a) {
   const colors = [
     a.skin,
     a.shirt,
@@ -136,7 +152,7 @@ export function kit(geo, a) {
     0x8d4338,
   ].map((h) => new T.Color(h))
   const uv = geo.attributes.uv,
-    out = new Float32Array(uv.count * 3)
+    out = geo.attributes.color.array
   for (let i = 0; i < uv.count; i++) {
     const c = colors[Math.round(uv.getX(i) * 10)],
       f = uv.getY(i)
@@ -144,18 +160,19 @@ export function kit(geo, a) {
     out[i * 3 + 1] = c.g * f
     out[i * 3 + 2] = c.b * f
   }
-  const g = geo.clone()
-  g.setAttribute('color', new T.BufferAttribute(out, 3))
-  return g
+  geo.attributes.color.needsUpdate = true
 }
 export class Athlete {
   constructor(parent, a) {
     Object.assign(this, rig())
     parent.add(this.root)
     const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 })
+    this.base = a
+    this.fabric = []
     this.root.traverse((m) => {
       if (!m.isMesh) return
       m.geometry = kit(m.geometry, a)
+      this.fabric.push(m.geometry)
       m.material = material
     })
     const body = this.body
@@ -176,16 +193,9 @@ export class Athlete {
     if (a.number === 11)
       orb(this.head, a.hair, 0.016, 0.119, -0.021, 0.084, 0.058, 0.088).rotation.z = -0.32
     this.bat = group(this.arms[1].hand)
-    racket(this.bat, a.number === 11 ? 0xff4733 : 0xffb237)
-    const ink = graphic(160, 160, (ctx) => {
-      ctx.fillStyle = a.number === 11 ? '#21222f' : '#fff8e9'
-      ctx.textAlign = 'center'
-      ctx.font = 'bold 32px Game'
-      ctx.fillText(a.name[0].toUpperCase(), 80, 38)
-      ctx.font = '900 112px sans-serif'
-      ctx.fillText(a.number, 80, 136)
-    })
-    decal(body, ink, 0, 0.345, 0.134, 0.275, 0.277)
+    this.setRacket = racket(this.bat)
+    this.ink = graphic(256, 256, () => {})
+    decal(body, this.ink, 0, 0.345, 0.134, 0.304, 0.277)
     const badge = graphic(128, 128, (ctx) => {
       ctx.fillStyle = '#fff7df'
       ctx.beginPath()
@@ -203,7 +213,26 @@ export class Athlete {
     const patch = decal(body, badge, -0.095, 0.418, -0.12, 0.067, 0.077)
     patch.rotation.y = PI + 0.32
   }
+  dress(kit) {
+    if (this.currentKit === kit && this.dressed) return
+    this.currentKit = kit
+    this.dressed = true
+    const a = uniform(this.base, kit)
+    for (const geo of this.fabric) tint(geo, a)
+    this.setRacket(a)
+    const ctx = this.ink.image.getContext('2d')
+    ctx.clearRect(0, 0, 256, 256)
+    const shade = new T.Color(a.shirt)
+    ctx.fillStyle = shade.r * 0.21 + shade.g * 0.72 + shade.b * 0.07 > 0.42 ? '#16192c' : '#fff8e9'
+    ctx.textAlign = 'center'
+    ctx.font = 'bold 46px Game'
+    ctx.fillText((a.nickname || a.name[0]).toUpperCase(), 128, 54, 250)
+    ctx.font = '900 166px sans-serif'
+    ctx.fillText(a.number, 128, 215)
+    this.ink.needsUpdate = true
+  }
   pose(p, t, preview = false) {
+    this.dress(p.kit)
     const { root, body, head, hips } = this
     const s = p.side,
       speed = Math.hypot(p.vx, p.vz),

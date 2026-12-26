@@ -1,3 +1,4 @@
+import { equipment } from './equipment.js'
 import { validPeriod, defaultPeriod } from './environment.js'
 import { Rally } from './sport.js'
 import { snapshot, actions } from './protocol.js'
@@ -22,6 +23,7 @@ function inform(room) {
       period: room.period,
       seats: room.seats.map((s) => ({
         id: s.id,
+        kit: s.kit,
         ready: s.ready,
         connected: connected(s),
         paused: s.paused,
@@ -35,7 +37,7 @@ function broadcast(room, full = true) {
 }
 function begin(room) {
   room.game = new Rally(
-    { online: true, player: room.seats[0].id, rival: room.seats[1].id },
+    { online: true, kits: room.seats.map((s) => s.kit), player: room.seats[0].id, rival: room.seats[1].id },
     (name, data) => {
       room.events.push([name, data])
       if (['hit', 'score', 'serve', 'end'].includes(name)) room.changed = true
@@ -138,6 +140,7 @@ export function runRooms(wss, newCode, newToken) {
           const id = m.id === room.seats[0]?.id ? (m.id + 1) % 4 : m.id
           seat = {
             id,
+            kit: equipment(m.kit),
             token: newToken(),
             socket: ws,
             ready: quick,

@@ -23,8 +23,17 @@ async function page(mobile) {
     console.error(err)
     errors.push(err)
   })
-  await p.addInitScript(() => {
-    localStorage.setItem('badminton1', JSON.stringify({ bn: false, quality: 0 }))
+  await p.addInitScript((mobile) => {
+    localStorage.setItem(
+      'badminton1',
+      JSON.stringify({
+        bn: false,
+        quality: 0,
+        kit: mobile
+          ? { nickname: 'নীল', racket: 1, shirt: 0x009afa }
+          : { nickname: 'Zara', racket: 2, frame: 0xfa4532 },
+      }),
+    )
     const native = AudioBufferSourceNode.prototype.start
     window.clips = []
     AudioBufferSourceNode.prototype.start = function (...args) {
@@ -41,7 +50,7 @@ async function page(mobile) {
         })
       }
     }
-  })
+  }, mobile)
   p.pressButton = async (action) => {
     const b = p.locator('[data-do="' + action + '"]')
     return mobile ? b.tap() : b.click()
@@ -66,6 +75,8 @@ try {
   await a.keyboard.press('j')
   await Promise.all([a, b].map((p) => p.waitForFunction(() => matchLog.at(-1)?.score.points[0] === 1)))
   for (const [i, p] of [a, b].entries()) {
+    const names = await p.locator('#score span').allTextContents()
+    assert.deepEqual(names, i ? ['নীল', 'Zara'] : ['Zara', 'নীল'])
     const points = await p.locator('#score b').allTextContents()
     assert.deepEqual(points, i ? ['0', '1'] : ['1', '0'])
     const data = await p.evaluate(() => ({

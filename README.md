@@ -4,14 +4,17 @@ Play singles in Bangla or English on a Three.js court. Choose a local opponent o
 
 ## Play now
 
-**[Play in your browser](https://emonone2.github.io/badminton/?v=686c812)** — open on mobile or desktop without downloading.
+**[Play in your browser](https://emonone2.github.io/badminton/?v=golden-court)** — open on mobile or desktop without downloading.
 
-**[মোবাইলে সরাসরি খেলো](https://emonone2.github.io/badminton/?v=686c812)** — ডাউনলোড লাগবে না। বন্ধুর সঙ্গে খেলতে Online Multiplayer থেকে রুম তৈরি করে কোড শেয়ার করো। দুজনেই পেজ খোলা রাখো।
+**[মোবাইলে সরাসরি খেলো](https://emonone2.github.io/badminton/?v=golden-court)** — ডাউনলোড লাগবে না। বন্ধুর সঙ্গে খেলতে Online Multiplayer থেকে রুম তৈরি করে কোড শেয়ার করো। দুজনেই পেজ খোলা রাখো।
 
 [Download the standalone game](https://github.com/emonone2/badminton/raw/refs/heads/main/index.html). Save as `BADMINTON.html` and open in a current browser with WebGL 2 and hardware acceleration. Some phone file viewers show a preview only. A hosted copy works directly in the browser. All solo modes, fonts, models and audio are bundled into the HTML.
 
 - Tap **EN** for English. The top four icons open the controls guide. The player card selects an athlete. Tap the mode card to change mode, venue and difficulty.
-- Choose **Day**, **Dusk** or **Night** on the home screen or in Match setup. You can switch during a local game from the pause menu. Hall starts in daylight and other venues start at night until you pick a time.
+- Open the player card and tap **Edit name, racket & kit**. Tap the preview to turn the player around. Choose a name and colors for the racket, jersey, trim and shorts. Use the rainbow swatch for a custom color. Save to keep this setup on the device. In online matches both players see each other's selected name and kit.
+- **Balanced** keeps normal smash timing and reach. **Control** has a 90% power rating and extends reach by 10 cm. **Power** has a 112% rating and reduces reach by 7 cm. The rating changes the target flight time before net clearance is calculated.
+- A winning smash with an initial horizontal speed of at least 19 m/s triggers a 1.85-second slow-motion replay before the next point. A replay never awards another point.
+- Choose **Day**, **Dusk** or **Night** on the home screen or in Match setup. You can switch during a local game from the pause menu. Hall starts in daylight and other venues start at night until you pick a time. Night games use golden floodlights. The yellow net extends to the ground on every court.
 - Zoom from **0.8× to 1.6×** with the buttons at the top of the court, a mouse wheel or a two-finger pinch on open court. Tap the number to reset to 1.0×. Time and zoom are saved in this browser.
 - Local Quick Match ends at seven points. Classic Singles and online matches use best of three games to 21, win by two, capped at 30. Street Tournament has three successive best-of-three matches of increasing difficulty.
 - The red dot marks the server. After the countdown, use a shot to serve. Yellow serves short. Serve direction follows the score. Move into position yourself between rallies.

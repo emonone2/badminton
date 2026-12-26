@@ -1,3 +1,4 @@
+import { courtNet } from './net.js'
 import { lighting } from './lighting.js'
 import { makeCrowd } from './crowd.js'
 import { makeCampus } from './campus.js'
@@ -165,7 +166,7 @@ function glowMap(c, w, h) {
   c.fillStyle = g
   c.fillRect(0, 0, w, h)
 }
-const warm = [0xffa64c, 0xffe3bf, 0x82d4ff]
+const warm = [0xffaf24, 0xffb628, 0xffaa16]
 export function makeArena(scene, lite) {
   const r = rand(),
     world = group(scene),
@@ -209,19 +210,7 @@ export function makeArena(scene, lite) {
     }
   })
   panel(court, new T.MeshLambertMaterial({ map: outside }), 0, -0.017, 0, 45, 42).rotation.x = -PI / 2
-  const net = graphic(1024, 256, (c, w, h) => {
-    c.fillStyle = '#160e1524'
-    c.fillRect(0, 0, w, h)
-    c.fillStyle = '#190d13a7'
-    for (let i = 0; i < w; i += 5) {
-      c.fillRect(i, 0, 1.35, h)
-      c.fillRect(0, i, w, 1.35)
-    }
-  })
-  const mesh = decal(court, net, 0, 1.169, 0, 6.22, 0.762)
-  mesh.renderOrder = 2
-  box(court, 0xebdebe, 0, 1.54, 0, 6.25, 0.034, 0.026)
-  box(court, 0x55403c, 0, 0.79, 0, 6.25, 0.012, 0.012)
+  courtNet(court, 6.25)
   const lights = [],
     lamps = []
   for (const s of [-1, 1]) {
@@ -236,7 +225,7 @@ export function makeArena(scene, lite) {
     head.rotation.z = s * 0.19
     head.rotation.y = -s * 0.79
     box(head, 0x251c22, 0, 0, 0, 0.4, 0.69, 0.22)
-    box(head, paint(0xffeeae, false), 0, 0, 0.13, 0.356, 0.6, 0.045)
+    box(head, paint(0xffc134, false), 0, 0, 0.13, 0.356, 0.6, 0.045)
     box(head, 0x75634e, 0, 0.34, 0.132, 0.48, 0.05, 0.45)
     lights.push(flare(world, x - s * 0.22, 2.57, 0.17, warm[0], 7, 1.26))
     lights.push(flare(world, x - s * 0.22, 2.57, 0.17, 0xffe2aa, 3.82, 1.66))
@@ -276,6 +265,7 @@ export function makeArena(scene, lite) {
     }
   }
   box(seats, 0x1f2c43, 0, 7, -15.51, 34, 11, 0.65)
+  const stadiumLights = new T.MeshBasicMaterial()
   for (let i = -8; i <= 8; i++) {
     let x = i * 1.48
     box(seats, 0x627595, x, 6.53, -15, 0.084, 8, 0.37)
@@ -283,8 +273,8 @@ export function makeArena(scene, lite) {
     if (i % 2 === 0) {
       box(seats, 0x222130, x, 6.19, -12.5, 1.28, 0.68, 0.42)
       for (let j = 0; j < 5; j++)
-        box(seats, paint(0xffffff, false), x + (j - 2) * 0.239, 6.19, -12.25, 0.17, 0.45, 0.078)
-      flare(seats, x, 6.17, -12.05, 0x90cfff, 4.45, 0.9)
+        box(seats, stadiumLights, x + (j - 2) * 0.239, 6.19, -12.25, 0.17, 0.45, 0.078)
+      flare(seats, x, 6.17, -12.05, 0xffac29, 4.45, 0.9)
     }
   }
   for (let j = 0; j < 3; j++) box(seats, 0x98b2cc, 0, 4.02 + j * 0.18, -15, 32, 0.079, 0.1)
@@ -292,7 +282,7 @@ export function makeArena(scene, lite) {
     box(seats, 0x17293e, s * 9.14, 4, 0, 0.3, 9, 30)
     for (let i = 0; i < 12; i++) {
       box(seats, 0x3d6185, s * 8.89, 3.55, i * 2 - 13, 0.25, 7, 0.08)
-      box(seats, paint(0xb8dcff, false), s * 8.66, 5.35, i * 2 - 13, 0.1, 0.062, 1.81)
+      box(seats, stadiumLights, s * 8.66, 5.35, i * 2 - 13, 0.1, 0.062, 1.81)
     }
   }
   let label = panel(world, new T.MeshBasicMaterial(), 0, 3.51, -8.61, 6.22, 1.09)
@@ -473,6 +463,7 @@ export function makeArena(scene, lite) {
     label.material.map = graphic(942, 166, (c, w, h) => banner(c, w, h, bn, arena))
     label.material.needsUpdate = true
     const tint = [0xfff5cd, 0xffab61, warm[arena]][time]
+    stadiumLights.color.setHex(tint)
     lights.forEach((l) => l.material.color.setHex(tint))
     lamps.forEach((l) => {
       l.color.setHex(tint)
@@ -486,7 +477,7 @@ export function makeArena(scene, lite) {
       hall.wind.value = t
       specks.position.y = Math.sin(t * 0.48) * 0.42
       lights.forEach(
-        (l, i) => (l.material.opacity = [0.095, 0.78, 1.19][period] * (1 + 0.024 * Math.sin(t * 6 + i))),
+        (l, i) => (l.material.opacity = [0.095, 0.78, 0.88][period] * (1 + 0.024 * Math.sin(t * 6 + i))),
       )
     },
   }

@@ -102,7 +102,7 @@ function shuttle(scene) {
       g.quaternion.setFromUnitVectors(up, v)
       g.rotateY(f.t * 19)
     } else g.rotation.set(0, 0, 0.25)
-    target.visible = !!f && !game.receiver && !f.out
+    target.visible = !!f && !game.receiver && !f.out && !game.replaying
     if (f) {
       target.position.set(f.x, 0.015, f.z)
       target.scale.setScalar(0.93 + 0.065 * Math.sin(f.t * 13))
@@ -140,13 +140,17 @@ function portrait() {
     scene.add(key)
   }
   let prev = 0
-  return (canvas, id, t) => {
+  return (canvas, id, t, kit) => {
     if (t - prev < 0.066 && canvas.dataset.loaded) return
     prev = t
     if (!all[id]) all[id] = optimize(new Athlete(scene, athletes[id]))
     all.forEach((p, i) => (p.root.visible = i === id))
     const p = all[id]
-    p.pose({ x: -0.085, z: 0, side: 1, vx: 0, vz: 0, hitAge: 5, step: 0, jump: 0 }, t, true)
+    const full = canvas.hasAttribute('data-full')
+    const back = canvas.dataset.full === 'back'
+    cam.position.set(0, full ? 1.16 : 1.55, full ? (back ? 4.05 : -4.05) : -2.16)
+    cam.lookAt(0, full ? 0.98 : 1.39, 0)
+    p.pose({ kit, x: -0.085, z: 0, side: 1, vx: 0, vz: 0, hitAge: 5, step: 0, jump: 0 }, t, true)
     renderer.render(scene, cam)
     const c = canvas.getContext('2d')
     c.clearRect(0, 0, 300, 450)
@@ -205,7 +209,7 @@ export class View {
     const key = [opt.arena, opt.bn, opt.player, opt.period, opt.zoom].join('-')
     if (lite && menu && key === this.background) {
       const canvas = document.querySelector('#portrait')
-      if (canvas && !canvas.dataset.loaded) this.portrait(canvas, opt.player, t)
+      if (canvas && !canvas.dataset.loaded) this.portrait(canvas, opt.player, t, opt.kit)
       return
     }
     this.background = menu ? key : null
@@ -216,13 +220,14 @@ export class View {
     }
     this.arena.set(opt.arena, opt.bn, opt.period, r.shadowMap.enabled)
     this.arena.update(t, game, opt.arena)
+    const poseTime = game.replaying ? game.flight.t : t
     this.models.forEach((m) => (m.root.visible = false))
     const active = game.players.map((p) => {
       let id = p.id
       if (!this.models[id]) this.models[id] = optimize(new Athlete(scene, athletes[id]))
       const a = this.models[id]
       a.root.visible = true
-      a.pose(p, t)
+      a.pose(p, poseTime)
       a.root.updateMatrixWorld(true)
       return a
     })
@@ -235,7 +240,7 @@ export class View {
     this.follow += ((menu ? 0 : (p.z - 3.1) * 0.51) - this.follow) * k
     this.look += ((menu ? 0 : (p.z - 3.1) * 0.051) - this.look) * k
     this.smashZoom += ((smash ? 0.85 : 0) - this.smashZoom) * k
-    const targetZoom = menu ? 1 : opt.zoom / 100
+    const targetZoom = menu ? 1 : game.replaying ? Math.min(opt.zoom / 100 + 0.13, 1.2) : opt.zoom / 100
     this.magnification += (targetZoom - this.magnification) * (1 - Math.exp(-10 * dt))
     cam.zoom = this.magnification
     const close = Math.max(0, cam.zoom - 1)
@@ -247,6 +252,6 @@ export class View {
     cam.updateProjectionMatrix()
     r.render(scene, cam)
     const canvas = document.querySelector('#portrait')
-    if (canvas) this.portrait(canvas, opt.player, t)
+    if (canvas) this.portrait(canvas, opt.player, t, opt.kit)
   }
 }

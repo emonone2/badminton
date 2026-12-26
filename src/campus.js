@@ -1,3 +1,4 @@
+import { courtNet } from './net.js'
 import { plantTrees } from './trees.js'
 import { groundShade, campusFixtures } from './lighting.js'
 import * as T from 'three'
@@ -95,6 +96,63 @@ function grille(c, w, h, fill, step) {
   c.fillStyle = grad
   c.fillRect(0, 0, w, h)
 }
+// Reuse a few glazed window textures across the whole facade. Dark bars
+// in the emissive map keep the grille visible when the rooms are lit.
+function glazing(c, w, h, index) {
+  const glass = c.createLinearGradient(0, 0, w * 0.23, h)
+  glass.addColorStop(0, ['#38272a', '#1c2531', '#473328', '#a9703d'][index])
+  glass.addColorStop(0.34, ['#935944', '#3a5065', '#ffda93', '#f7cb80'][index])
+  glass.addColorStop(1, ['#4b2a27', '#1a2636', '#8b502c', '#b47d49'][index])
+  c.fillStyle = glass
+  c.fillRect(0, 0, w, h)
+  if (index !== 3) {
+    for (const side of [-1, 1]) {
+      c.save()
+      if (side === 1) {
+        c.translate(w, 0)
+        c.scale(-1, 1)
+      }
+      const width = [81, 31, 52][index] + side * 12
+      for (let j = 0; j < 7; j++) {
+        c.fillStyle = ['#261d2da8', '#56352a8f', '#40273f45'][j % 3]
+        const x = width * (1 - j / 7)
+        c.beginPath()
+        c.moveTo(x, 0)
+        c.quadraticCurveTo(x * 0.42, h * 0.59, x * 0.85, h)
+        c.lineTo(0, h)
+        c.lineTo(0, 0)
+        c.fill()
+      }
+      c.restore()
+    }
+    // A few objects in silhouette on the inside sill.
+    if (index === 2) {
+      c.fillStyle = '#30262a'
+      for (let i = 0; i < 5; i++) c.fillRect(35 + i * 12, h - 31 - (i % 3) * 6, 10, 31 + (i % 3) * 6)
+      c.fillRect(159, h - 32, 29, 32)
+      for (let j = -2; j <= 2; j++) {
+        c.beginPath()
+        c.ellipse(174 + j * 9, h - 41 + Math.abs(j) * 4, 5, 18, j * 0.48, 0, Math.PI * 2)
+        c.fill()
+      }
+    }
+  }
+  c.fillStyle = '#c3e7ff20'
+  c.beginPath()
+  c.moveTo(0, 0)
+  c.lineTo(w, 0)
+  c.lineTo(0, h * 0.56)
+  c.fill()
+  c.fillStyle = '#201c24'
+  for (let j = 20; j < h; j += 30) c.fillRect(0, j, w, 3)
+  for (let i = 0; i <= 4; i++) c.fillRect((i * w) / 4 - 2, 0, 4, h)
+  for (const y of [0, 62, h - 8]) {
+    c.fillStyle = '#242128'
+    c.fillRect(0, y, w, 9)
+    c.fillStyle = '#948570'
+    c.fillRect(0, y, w, 2)
+  }
+}
 function hall(root, r) {
   const plaster = graphic(256, 256, (c, w, h) => {
     c.fillStyle = '#98d6dc'
@@ -106,10 +164,13 @@ function hall(root, r) {
   })
   const blue = new T.MeshStandardMaterial({ map: plaster, roughness: 0.94 })
   const red = 0xc64c50,
-    grids = ['#392d2b', '#292632', '#554744', '#e5c185', '#49413b'].map(
+    grids = Array.from(
+      { length: 5 },
       (v, i) =>
         new T.MeshLambertMaterial({
-          map: graphic(256, 256, (c, w, h) => grille(c, w, h, v, i === 3 ? 52 : i === 4 ? 8 : 16)),
+          map: graphic(256, 368, (c, w, h) =>
+            i === 4 ? grille(c, w, h, '#49413b', 10) : glazing(c, w, h, i),
+          ),
         }),
     )
   for (const g of grids) g.emissiveMap = g.map
@@ -135,6 +196,9 @@ function hall(root, r) {
           box(w, 0x374556, wx, y + 1.82, 0.025, 1.09, 1.53, 0.12)
           panel(w, grids[j ? Math.floor(r() * 3) : 3], wx, y + 1.82, 0.095, 1, 1.44)
           box(w, 0x383238, wx, y + 1.82, 0.104, 0.035, 1.46, 0.027)
+          box(w, 0x86a8a8, wx, y + 1.034, 0.13, 1.25, 0.078, 0.34)
+          box(w, 0x364151, wx, y + 2.28, 0.114, 1.04, 0.047, 0.046)
+          for (const edge of [-1, 1]) box(w, 0x394651, wx + edge * 0.52, y + 1.82, 0.107, 0.05, 1.5, 0.093)
           for (let n = 0; n < 3; n++)
             box(w, 0x57828a, wx + n * 0.079 - 0.08, y + 2.91, 0.02, 0.047, 0.084, 0.045)
         }
@@ -205,8 +269,8 @@ function hall(root, r) {
   return (period) => {
     fascia.color.setHex([0xffffff, 0xffdcc6, 0xd0d7ff][period])
     grids.forEach((mat, i) => {
-      mat.emissive.setHex(i === 1 ? 0x7097ff : 0xffb96d)
-      mat.emissiveIntensity = [0, 0.45, 1][period] * [2, 0.22, 4.1, 1.35, 1.15][i]
+      mat.emissive.setHex(i === 1 ? 0x7097ff : 0xffb743)
+      mat.emissiveIntensity = [0, 0.45, 1][period] * [1.75, 0.16, 1.6, 1.08, 1.15][i]
     })
   }
 }
@@ -216,34 +280,7 @@ function fence(root) {
   box(root, 0x505154, 12, 1.76, -12.4, 15, 0.056, 0.065)
 }
 function net(root) {
-  const meshMap = graphic(1536, 192, (c, w, h) => {
-    c.fillStyle = '#463f3030'
-    c.fillRect(0, 0, w, h)
-    c.fillStyle = '#fff5ccba'
-    for (let i = 0; i < w; i += 6) {
-      c.fillRect(i, 0, 1.2, h)
-      c.fillRect(0, i, w, 1.2)
-    }
-    c.fillStyle = '#fffef1'
-    c.fillRect(0, 0, w, 10)
-    c.fillRect(0, h - 3, w, 3)
-  })
-  const geom = new T.PlaneGeometry(6.31, 0.771, 72, 3)
-  const pos = geom.attributes.position
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i)
-    pos.setY(i, pos.getY(i) - 0.045 * (1 - (x * x) / 10) + 0.009 * Math.sin(x * 11))
-    pos.setZ(i, 0.021 * Math.sin(x * 9 + pos.getY(i)))
-  }
-  const m = shape(
-    root,
-    geom,
-    new T.MeshBasicMaterial({ map: meshMap, transparent: true, side: T.DoubleSide, depthWrite: false }),
-    0,
-    1.171,
-    0,
-  )
-  m.renderOrder = 2
+  courtNet(root, 6.31, 0.033)
   for (let s of [-1, 1]) {
     const x = s * 3.16
     rod(root, 0xc52329, V(x, 0, 0), V(x, 1.95, 0), 0.026)

@@ -1,3 +1,4 @@
+import { equipment, uniform, rackets, colorSlots } from './equipment.js'
 import { periods, validPeriod, defaultPeriod, cameraZoom, zoomMin, zoomMax } from './environment.js'
 import { loadRigs } from './model.js'
 import { Online } from './online.js'
@@ -32,6 +33,7 @@ try {
   Object.assign(opt, JSON.parse(localStorage.getItem('badminton1') || '{}'))
 } catch {}
 opt.zoom = cameraZoom(opt.zoom)
+opt.kit = equipment(opt.kit)
 const period = () => (validPeriod(opt.period) ? opt.period : defaultPeriod(opt.arena))
 const persist = () => {
   try {
@@ -41,7 +43,7 @@ const persist = () => {
 const audio = new Sound(opt, recording)
 const tr = (en, bn) => (opt.bn ? bn : en)
 const num = (n) => (opt.bn ? String(n).replace(/\d/g, (x) => '০১২৩৪৫৬৭৮৯'[x]) : String(n))
-const name = (i) => athletes[i].name[+opt.bn]
+const name = (i, kit = opt.kit) => kit?.nickname || athletes[i].name[+opt.bn]
 const moves = () => tr(['Clear', 'Drop', 'Smash', 'Dive'], ['ক্লিয়ার', 'ড্রপ', 'স্ম্যাশ', 'ডাইভ'])
 const modes = () =>
   tr(
@@ -73,7 +75,7 @@ function card(select = false) {
   const a = athletes[opt.player],
     rating = Math.max(0, 1000 + opt.wins * 25 - opt.losses * 10)
   let inner = `<div class="photo"><canvas id="portrait" width="300" height="450"></canvas></div>
-  <div class="bio"><header>${name(opt.player)} ${icon(select ? 'right' : 'edit')}</header>
+  <div class="bio"><header><span>${name(opt.player)}</span> ${icon(select ? 'right' : 'edit')}</header>
   <small>${tr(['Power hitter', 'Speedster', 'Tactician', 'All-rounder'], ['জোরে মারে', 'দ্রুত পায়ে', 'কৌশলী', 'অলরাউন্ডার'])[opt.player]}</small>
   ${['power', 'speed', 'control'].map((key, i) => `<div class="stat">${tr(['Power', 'Speed', 'Technique'], ['পাওয়ার', 'স্পিড', 'টেকনিক'])[i]}<i><b style="width:${a[key]}%"></b></i></div>`).join('')}
   <div class="rank"><em>${rating >= 1250 ? 'Pro' : rating >= 1100 ? 'Ace' : 'Rookie'}</em>${num(rating)}</div></div>`
@@ -155,7 +157,7 @@ function lobby() {
       .map(
         (p, i) =>
           '<div class="seat"><strong>' +
-          name(p.id) +
+          name(p.id, p.kit) +
           (i === r.seat ? tr(' (You)', ' (তুমি)') : '') +
           '</strong><span>' +
           (!p.connected
@@ -224,6 +226,7 @@ function connect(type) {
     id: opt.player,
     arena: opt.arena,
     period: period(),
+    kit: opt.kit,
     direct: direct && !serverURL && type !== 'quick',
     url: serverURL,
   }
@@ -281,7 +284,7 @@ function home() {
   <div class="shotlist">${shots.map((s, i) => btn('help', moves()[i], '', artButton(s) + moves()[i])).join('')}</div>
   ${btn('setup', tr('Match setup', 'ম্যাচ সেটআপ'), 'mode', '<strong>' + modes()[opt.mode] + '</strong><small>' + subtitles()[opt.mode] + '</small>' + icon('cup'))}
   ${nav('mode', opt.mode, 3)}
-  ${btn('online', onlineName(), 'onlineBtn', '<i></i>' + onlineName())}${card()}${btn('play', tr('Play', 'খেলো'), 'primary')}${btn('play-live', tr('Play directly ↗', 'সরাসরি খেলো ↗'), 'smallLink liveLink')}</section>`
+  ${btn('online', onlineName(), 'onlineBtn', '<i></i>' + onlineName())}${card()}${btn('play', tr('Play', 'খেলো'), 'primary')}${btn('play-live', tr('Play directly', 'সরাসরি খেলো'), 'smallLink liveLink', tr('Play directly', 'সরাসরি খেলো') + icon('right'))}</section>`
 }
 function choose(key, label, values) {
   return `<div class="setting"><label>${label}</label><div class="opts">${values.map((v, i) => btn('set-' + key + '-' + i, v, i === Number(opt[key]) ? 'chosen' : '')).join('')}</div></div>`
@@ -384,6 +387,61 @@ function help() {
       saveButton(),
   )
 }
+// Edits stay in the preview until Save. Returning to the player card
+// leaves the choice of athlete and the match record intact.
+let draft
+const racketLabels = () => tr(['Balanced', 'Control', 'Power'], ['ব্যালান্স', 'কন্ট্রোল', 'পাওয়ার'])
+const swatches = ['#fa4532', '#ffcb25', '#25d8be', '#376afc', '#af68fa', '#f9f4eb', '#16203a']
+const hex = (color) => '#' + color.toString(16).padStart(6, '0')
+function palette(slot, index, values) {
+  const label = tr(['Racket', 'Jersey', 'Trim', 'Shorts'], ['র‍্যাকেট', 'জার্সি', 'বর্ডার', 'শর্টস'])[index]
+  const color = hex(values[slot])
+  return `<div class="palette" role="group" aria-label="${label}"><span>${label}</span>
+    ${swatches.map((v) => `<button type="button" data-color="${slot}" data-value="${v}" style="--chip:${v}" aria-label="${label} ${v}" aria-pressed="${color === v}"></button>`).join('')}
+    <label style="--chip:${color}" class="picker"><input type="color" value="${color}" data-color="${slot}" aria-label="${label} ${tr('custom color', 'নিজের রং')}"></label></div>`
+}
+function locker() {
+  const values = uniform(athletes[opt.player], draft)
+  const reach = Math.round(rackets[draft.racket].reach * 100)
+  return `<section class="sheet locker">
+    <h2>${tr('My player', 'আমার খেলোয়াড়')}</h2>${circle('close', 'close', tr('Cancel', 'বাতিল'))}
+    <div class="fitting">
+      <button class="photo" data-do="turn" aria-label="${tr('Turn player', 'ঘুরিয়ে দেখো')}"><canvas id="portrait" data-full="front" width="300" height="450"></canvas><span>↻</span></button>
+      <div class="details"><label for="nickname">${tr('Player name', 'খেলোয়াড়ের নাম')}</label>
+      <input id="nickname" type="text" maxlength="18" autocomplete="off" placeholder="${athletes[opt.player].name[+opt.bn]}" value="${draft.nickname}">
+      <span>${tr('Smash power', 'স্ম্যাশ পাওয়ার')}</span>
+      <b id="force">${num(rackets[draft.racket].power)}%</b>
+      <small id="reach">${tr('Reach', 'নাগাল')} ${reach > 0 ? '+' : ''}${num(reach)} ${tr('cm', 'সেমি')}</small></div>
+    </div>
+    <div class="models" role="group" aria-label="${tr('Racket type', 'র‍্যাকেটের ধরন')}">${rackets
+      .map(
+        (r, i) =>
+          `<button data-racket="${i}" aria-pressed="${draft.racket === i}"><svg viewBox="0 0 24 44" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="13" rx="${8 * r.width}" ry="11" stroke-width="${2.4 * r.thickness}"/><path d="M12 24v17m0-9v9" stroke-linecap="round"/><path d="M6 10h12M6 15h12M10 4v18M14 4v18" opacity=".5" stroke-width="1"/></svg><span>${racketLabels()[i]}<small>${num(r.power)}%</small></span></button>`,
+      )
+      .join('')}</div>
+    <div class="colors">${colorSlots.map((slot, i) => palette(slot, i, values)).join('')}</div>
+    <div class="lockerActions">${btn('resetKit', tr('Reset', 'রিসেট'), 'secondary')}${btn('saveKit', tr('Save', 'সেভ করো'), 'primary')}</div></section>`
+}
+function updateKit(change) {
+  draft = equipment({ ...draft, ...change })
+  const canvas = $('#portrait')
+  delete canvas.dataset.loaded
+  const r = rackets[draft.racket]
+  const reach = Math.round(r.reach * 100)
+  $('#force').textContent = num(r.power) + '%'
+  $('#reach').textContent =
+    tr('Reach', 'নাগাল') + ' ' + (reach > 0 ? '+' : '') + num(reach) + ' ' + tr('cm', 'সেমি')
+  for (const b of ui.querySelectorAll('[data-racket]'))
+    b.setAttribute('aria-pressed', +b.dataset.racket === draft.racket)
+  const values = uniform(athletes[opt.player], draft)
+  for (const el of ui.querySelectorAll('[data-color]')) {
+    const color = hex(values[el.dataset.color])
+    if (el.type === 'color') {
+      el.value = color
+      el.parentElement.style.setProperty('--chip', color)
+    } else el.setAttribute('aria-pressed', el.dataset.value === color)
+  }
+}
 function profile() {
   return title(
     tr('Choose player', 'খেলোয়াড় বাছাই'),
@@ -401,6 +459,12 @@ function profile() {
         )
         .join('') +
       '</div>' +
+      btn(
+        'locker',
+        tr('Edit name, racket & kit', 'নাম, র‍্যাকেট ও পোশাক বদলাও'),
+        'editKit secondary',
+        icon('edit') + tr('Edit name, racket & kit', 'নাম, র‍্যাকেট ও পোশাক বদলাও'),
+      ) +
       saveButton(),
   )
 }
@@ -445,7 +509,7 @@ function scoreboard() {
     game.players
       .map(
         (p, i) =>
-          `<div>${name(p.id)}<b>${server === i ? '<i></i>' : ''}${num(points[i])}</b><small>${num(games[i])}</small></div>`,
+          `<div><span>${name(p.id, p.kit)}</span><b>${server === i ? '<i></i>' : ''}${num(points[i])}</b><small>${num(games[i])}</small></div>`,
       )
       .join('') + '<em>VS</em>'
   $('#rally').textContent = game.hits > 1 ? tr('Rally ', 'র‍্যালি ') + num(game.hits) : ''
@@ -502,9 +566,9 @@ function result() {
           ? tr('Champion!', 'চ্যাম্পিয়ন!')
           : tr('You win!', 'তুমি জিতেছ!')) +
     '</h2><p>' +
-    name(game.players[0].id) +
+    name(game.players[0].id, game.players[0].kit) +
     ' vs ' +
-    name(game.players[1].id) +
+    name(game.players[1].id, game.players[1].kit) +
     '</p><div class="results">' +
     game.score.history
       .map((pair) => '<div><b>' + num(pair[0]) + '</b>–<b>' + num(pair[1]) + '</b></div>')
@@ -559,7 +623,7 @@ function pointText() {
   return (
     text +
     '<small>' +
-    name(game.players[game.winner].id) +
+    name(game.players[game.winner].id, game.players[game.winner].kit) +
     ' +' +
     num(1) +
     ' • ' +
@@ -635,11 +699,11 @@ function clearInputs() {
 }
 function show(s) {
   clearInputs()
-  if (['help', 'profile', 'settings'].includes(s) && screen !== s) from = screen
+  if (['help', 'profile', 'settings'].includes(s) && screen !== s && screen !== 'locker') from = screen
   screen = s
   document.documentElement.lang = opt.bn ? 'bn' : 'en'
   document.body.className = ['court', 'pause', 'result'].includes(s) ? '' : 'menu'
-  ui.innerHTML = { home, lobby, profile, settings, setup, help, pause, result, court: hud }[s]()
+  ui.innerHTML = { home, lobby, profile, locker, settings, setup, help, pause, result, court: hud }[s]()
   if (s === 'court' || s === 'pause') updateZoom(opt.zoom)
   if ($('#endpoint')) $('#endpoint').value = serverURL
   if (s === 'court') {
@@ -651,6 +715,7 @@ function newGame(playing = false) {
   game = new Rally(
     {
       player: opt.player,
+      kits: [opt.kit],
       rival: (opt.player + 1 + round) % 4,
 
       quick: opt.mode === 1,
@@ -665,6 +730,28 @@ function newGame(playing = false) {
   }
 }
 function activate(action) {
+  if (action === 'locker' || action === 'resetKit') {
+    draft = equipment(action === 'locker' ? opt.kit : null)
+    show('locker')
+    return
+  }
+  if (action === 'turn') {
+    const canvas = $('#portrait')
+    canvas.dataset.full = canvas.dataset.full === 'back' ? 'front' : 'back'
+    delete canvas.dataset.loaded
+    return
+  }
+  if (screen === 'locker' && (action === 'saveKit' || action === 'close')) {
+    if (action === 'saveKit') {
+      opt.kit = draft
+      persist()
+      newGame()
+      view.background = null
+    }
+    draft = null
+    show('profile')
+    return
+  }
   if (action === 'play-live') {
     location.assign('https://emonone2.github.io/badminton/?v=live')
     return
@@ -752,6 +839,10 @@ function activate(action) {
   show(screen)
 }
 ui.addEventListener('click', (e) => {
+  const model = e.target.closest('[data-racket]')
+  if (model) return updateKit({ racket: +model.dataset.racket })
+  const chip = e.target.closest('button[data-color]')
+  if (chip) return updateKit({ [chip.dataset.color]: parseInt(chip.dataset.value.slice(1), 16) })
   const a = e.target.closest('[data-do]')
   if (a) activate(a.dataset.do)
   else if (e.detail === 0 && e.target.closest('[data-shot]'))
@@ -759,6 +850,8 @@ ui.addEventListener('click', (e) => {
 })
 ui.addEventListener('input', (e) => {
   const el = e.target
+  if (el.id === 'nickname') return updateKit({ nickname: el.value })
+  if (el.type === 'color') return updateKit({ [el.dataset.color]: parseInt(el.value.slice(1), 16) })
   if (el.type === 'range') {
     opt[el.id] = +el.value
     el.previousElementSibling.querySelector('b').textContent = num(el.value)
@@ -922,11 +1015,20 @@ function frame(ms) {
       $('#dive').classList.toggle('recover', game.players[0].rest > 0 && active !== 'dive')
     }
   }
+  const replay = game.replay?.sample(game)
+  if (court && screen === 'court') {
+    const hud = $('.hud')
+    if (hud.classList.contains('replaying') !== !!replay) {
+      hud.classList.toggle('replaying', !!replay)
+      if (replay) hint(tr('↻  Smash replay', '↻  স্ম্যাশ রিপ্লে'))
+      else hudMessage()
+    }
+  }
   view.draw(
-    game,
+    replay ?? game,
     net?.game
       ? { ...opt, arena: net.room.arena, period: net.room.period ?? defaultPeriod(net.room.arena) }
-      : { ...opt, period: period() },
+      : { ...opt, kit: draft ?? opt.kit, period: period() },
     initialTime,
     dt,
     document.body.className === 'menu',

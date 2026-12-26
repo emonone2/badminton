@@ -1,3 +1,5 @@
+import { equipment, rackets } from './equipment.js'
+import { Replay, strongSmash, pointDelay, replayDuration } from './replay.js'
 // x is across the net, z points at the home player, distances in metres.
 export const limit = (x, a, b) => Math.max(a, Math.min(b, x))
 const mix = (a, b, s) => a + (b - a) * s
@@ -133,6 +135,8 @@ export class Rally {
     this.online = !!options.online
     this.score = new Score(!this.online && options.quick)
     this.players = [player(1, options.player), player(-1, options.rival)]
+    this.players.forEach((p, i) => (p.kit = equipment(options.kits?.[i])))
+    if (!this.online) this.replay = new Replay()
     this.level = options.level
     this.pos = { x: 0, y: 0, z: 0 }
     this.phase = 'count'
@@ -222,6 +226,7 @@ export class Rally {
       if (shot === 'smash') {
         z = 3.7 + rand() * 1.87
         duration = 0.79 - 0.0024 * (a.power - 55) - (jumping ? 0.105 : 0) + (bot ? 0.115 - 0.04 * level : 0)
+        duration *= 100 / rackets[p.kit.racket].power
         if (precise) x = sign * 2.45
         if (h < 1.03 && Math.abs(this.pos.z) < 3.8) netFault = true
       } else if (shot === 'drop') {
@@ -254,6 +259,7 @@ export class Rally {
     this.request = null
     this.flight = new Flight(this.pos, x, -s * z, duration, shot, netFault)
     this.receiver = 1 - i
+    this.replay?.record(this)
     this.emit('hit', { shot, i, jumping })
     if (this.online) return
     const f = this.flight
@@ -270,7 +276,7 @@ export class Rally {
     this.request = null
     this.winner = winner
     this.phase = 'point'
-    this.timer = 2.05
+    this.timer = pointDelay + (reason === 'in' && strongSmash(this.flight) ? replayDuration : 0)
     this.outcome = this.score.award(winner)
     this.players.forEach((p, i) => {
       p.mood = i === winner ? 1 : -1
@@ -391,6 +397,7 @@ export class Rally {
       }
       this.move(b, (tx - b.x) * 3.8, (tz - b.z) * 3.8, dt, [3.35, 4.25, 5.35, 6.2][this.level])
     }
+    if (f.kind === 'smash') this.replay?.record(this)
     if (!f.crossed && f.t >= f.netTime()) {
       if (f.at(f.netTime()).y <= 1.55) {
         this.point(this.receiver, 'net')
@@ -425,7 +432,7 @@ export class Rally {
     } else if (this.request) {
       const shot = this.request.shot,
         dive = shot === 'dive'
-      const radius = dive ? 1.85 : 1.003 + athletes[p.id].control * 0.003
+      const radius = dive ? 1.85 : 1.003 + athletes[p.id].control * 0.003 + rackets[p.kit.racket].reach
       if (
         dist < radius &&
         height > (dive ? 0.06 : 0.2) &&

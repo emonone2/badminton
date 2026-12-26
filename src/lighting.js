@@ -42,8 +42,8 @@ export const lighting = [
     background: 0x0b1432,
     near: 14,
     far: 47,
-    lamp: 0xffedce,
-    watts: 60,
+    lamp: 0xffae22,
+    watts: 72,
   },
 ]
 export const lampX = 4.16,
@@ -71,11 +71,11 @@ export function campusFixtures(root, flare) {
     luminaires.push(beam)
   }
   // Warm light below the hall entrance canopy.
-  const lobby = new T.PointLight(0xffb76b, 0, 6, 1.85)
+  const lobby = new T.PointLight(0xffab19, 0, 6, 1.85)
   lobby.position.set(0, 3.15, -11.16)
   root.add(lobby)
   box(root, glass, 0, 3.53, -11.15, 1.25, 0.045, 0.15)
-  const porch = flare(root, 0, 3.38, -10.87, 0xffa15b, 5)
+  const porch = flare(root, 0, 3.38, -10.87, 0xffa319, 5)
   const sunset = flare(root, 6.6, 5.25, -10.1, 0xff9252, 16)
   return (period) => {
     const { lamp, watts } = lighting[period]
@@ -86,7 +86,7 @@ export function campusFixtures(root, flare) {
     }
     for (const s of flares) {
       s.material.color.setHex(lamp)
-      s.material.opacity = [0, 0.74, 1.21][period]
+      s.material.opacity = [0, 0.74, 0.92][period]
     }
     porch.material.opacity = [0, 0.43, 0.86][period]
     lobby.intensity = [0, 9, 25][period]

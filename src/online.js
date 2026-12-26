@@ -1,3 +1,5 @@
+import { Replay } from './replay.js'
+import { equipment } from './equipment.js'
 import { friendSocket } from './friends.js'
 import { Flight, limit } from './sport.js'
 import { fields } from './protocol.js'
@@ -32,7 +34,7 @@ export class Online {
       this.send(
         this.room
           ? { type: 'resume', code: this.room.code, token: this.room.token }
-          : { type, id, arena, period, code },
+          : { type, id, arena, period, code, kit: this.options.kit },
       )
       const ping = () => {
         this.pingStart = performance.now()
@@ -46,6 +48,7 @@ export class Online {
       const message = JSON.parse(e.data)
       if (message.type === 'pong') this.ping = Math.round(performance.now() - this.pingStart)
       if (message.type === 'room') {
+        for (const seat of message.seats) seat.kit = equipment(seat.kit)
         this.room = message
         this.lost = false
         this.retries = 0
@@ -108,7 +111,10 @@ export class Online {
     const first = !this.game
     if (first) {
       if (!m.match) return
-      this.game = { players: order(this.room.seats).map((p, i) => ({ side: i ? -1 : 1, id: p.id })) }
+      this.game = {
+        replay: new Replay(),
+        players: order(this.room.seats).map((p, i) => ({ side: i ? -1 : 1, id: p.id, kit: p.kit })),
+      }
     }
     const g = this.game
     g.timer = m.timer
@@ -147,6 +153,7 @@ export class Online {
       this.flightTime = m.time
       g.flight.t = m.time
       g.pos = g.flight.at(m.time)
+      g.replay.record(g, this.targets)
     } else g.pos = mirror(m.pos)
     if (first) this.ui.start(g)
     for (let [event, data] of m.events) {
