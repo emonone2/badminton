@@ -16,6 +16,7 @@ const opt = {
   level: 1,
   player: 0,
   arena: 3,
+  assist: true,
   zoom: 100,
   period: null,
   quality: 2,
@@ -227,6 +228,7 @@ function connect(type) {
     arena: opt.arena,
     period: period(),
     kit: opt.kit,
+    assist: opt.assist,
     direct: direct && !serverURL && type !== 'quick',
     url: serverURL,
   }
@@ -307,8 +309,9 @@ function setup() {
       tr('Time of day', 'সময়') +
       '</label>' +
       timeOptions() +
-      '</div>' +
-      '<p>' +
+      '</div><div class="assist">' +
+      choose('assist', tr('Shuttle assist', 'শাটল অনুসরণ'), tr(['Off', 'Light'], ['বন্ধ', 'হালকা'])) +
+      '</div><p>' +
       subtitles()[opt.mode] +
       '</p><p>' +
       tr(
@@ -380,8 +383,8 @@ function help() {
       ) +
       '</p><p>' +
       tr(
-        'Move and aim with the stick, WASD or arrows. Release to stop. Space jumps. Esc pauses.',
-        'জয়স্টিক, WASD বা তীরচিহ্ন দিয়ে নড়ো ও লক্ষ্য ঠিক করো। থামতে স্টিক ছেড়ে দাও। Space লাফ, Esc বিরতি।',
+        'Shuttle assist takes one small step for you. Turn it off in Match setup. Move and aim with the stick, WASD or arrows. Release to stop. Space jumps. Esc pauses.',
+        'শাটল ফিরলে খেলোয়াড় একটু এগোবে। ম্যাচ সেটআপে শাটল অনুসরণ বন্ধ করতে পারো। জয়স্টিক, WASD বা তীরচিহ্ন দিয়ে নড়ো ও লক্ষ্য ঠিক করো। থামতে ছেড়ে দাও। Space লাফ, Esc বিরতি।',
       ) +
       '</p>' +
       saveButton(),
@@ -716,8 +719,8 @@ function newGame(playing = false) {
     {
       player: opt.player,
       kits: [opt.kit],
+      assists: [opt.assist],
       rival: (opt.player + 1 + round) % 4,
-
       quick: opt.mode === 1,
       level: Math.min(3, opt.level + round),
     },

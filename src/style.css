@@ -1028,11 +1028,19 @@ kbd {
   font-size: 13px;
 }
 .sheet:has(.periods) {
-  top: 20px;
+  top: 15px;
   padding-bottom: 18px;
 }
 .sheet:has(.periods) .setting {
-  margin-bottom: 12px;
+  margin-bottom: 8px;
+}
+.assist .setting {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  align-items: center;
+}
+.assist .setting > label {
+  margin-bottom: 0;
 }
 .sheet:has(.periods) h2 {
   margin: 0 0 14px;

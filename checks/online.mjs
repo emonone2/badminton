@@ -29,6 +29,7 @@ async function page(mobile) {
       JSON.stringify({
         bn: false,
         quality: 0,
+        assist: mobile,
         kit: mobile
           ? { nickname: 'নীল', racket: 1, shirt: 0x009afa }
           : { nickname: 'Zara', racket: 2, frame: 0xfa4532 },
@@ -46,7 +47,7 @@ async function page(mobile) {
         super(...a)
         this.addEventListener('message', (event) => {
           const m = JSON.parse(event.data)
-          if (m.type === 'frame' && m.match) matchLog.push(m.match)
+          if (m.type === 'frame' && m.match) matchLog.push({ ...m.match, players: m.players })
         })
       }
     }
@@ -89,6 +90,10 @@ try {
     assert.ok(data.clips.some((t) => [18.71, 3.259, 26.801].some((t0) => Math.abs(t - t0) < 0.04)))
     assert.match(data.info, /Live.*ms/)
     assert.equal(data.matchLog.filter((f) => f.phase === 'play').length, 1)
+    const start = data.matchLog.find((f) => f.phase === 'play').players[1]
+    const end = data.matchLog.find((f) => f.phase === 'point').players[1]
+    const distance = Math.hypot(end[0] - start[0], end[1] - start[1])
+    assert.ok(distance > 0.8 && distance <= 0.851)
   }
   await a.pressButton('pause')
   await b.waitForFunction(() => document.querySelector('#netInfo').textContent.includes('paused'))

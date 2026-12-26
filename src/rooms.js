@@ -37,7 +37,13 @@ function broadcast(room, full = true) {
 }
 function begin(room) {
   room.game = new Rally(
-    { online: true, kits: room.seats.map((s) => s.kit), player: room.seats[0].id, rival: room.seats[1].id },
+    {
+      online: true,
+      kits: room.seats.map((s) => s.kit),
+      assists: room.seats.map((s) => s.assist),
+      player: room.seats[0].id,
+      rival: room.seats[1].id,
+    },
     (name, data) => {
       room.events.push([name, data])
       if (['hit', 'score', 'serve', 'end'].includes(name)) room.changed = true
@@ -141,6 +147,7 @@ export function runRooms(wss, newCode, newToken) {
           seat = {
             id,
             kit: equipment(m.kit),
+            assist: m.assist !== false,
             token: newToken(),
             socket: ws,
             ready: quick,

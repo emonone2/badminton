@@ -4,9 +4,9 @@ Play singles in Bangla or English on a Three.js court. Choose a local opponent o
 
 ## Play now
 
-**[Play in your browser](https://emonone2.github.io/badminton/?v=golden-court)** — open on mobile or desktop without downloading.
+**[Play in your browser](https://emonone2.github.io/badminton/?v=shuttle-assist)** — open on mobile or desktop without downloading.
 
-**[মোবাইলে সরাসরি খেলো](https://emonone2.github.io/badminton/?v=golden-court)** — ডাউনলোড লাগবে না। বন্ধুর সঙ্গে খেলতে Online Multiplayer থেকে রুম তৈরি করে কোড শেয়ার করো। দুজনেই পেজ খোলা রাখো।
+**[মোবাইলে সরাসরি খেলো](https://emonone2.github.io/badminton/?v=shuttle-assist)** — ডাউনলোড লাগবে না। বন্ধুর সঙ্গে খেলতে Online Multiplayer থেকে রুম তৈরি করে কোড শেয়ার করো। দুজনেই পেজ খোলা রাখো।
 
 [Download the standalone game](https://github.com/emonone2/badminton/raw/refs/heads/main/index.html). Save as `BADMINTON.html` and open in a current browser with WebGL 2 and hardware acceleration. Some phone file viewers show a preview only. A hosted copy works directly in the browser. All solo modes, fonts, models and audio are bundled into the HTML.
 
@@ -14,11 +14,12 @@ Play singles in Bangla or English on a Three.js court. Choose a local opponent o
 - Open the player card and tap **Edit name, racket & kit**. Tap the preview to turn the player around. Choose a name and colors for the racket, jersey, trim and shorts. Use the rainbow swatch for a custom color. Save to keep this setup on the device. In online matches both players see each other's selected name and kit.
 - **Balanced** keeps normal smash timing and reach. **Control** has a 90% power rating and extends reach by 10 cm. **Power** has a 112% rating and reduces reach by 7 cm. The rating changes the target flight time before net clearance is calculated.
 - A winning smash with an initial horizontal speed of at least 19 m/s triggers a 1.85-second slow-motion replay before the next point. A replay never awards another point.
-- Choose **Day**, **Dusk** or **Night** on the home screen or in Match setup. You can switch during a local game from the pause menu. Hall starts in daylight and other venues start at night until you pick a time. Night games use golden floodlights. The yellow net extends to the ground on every court.
+- Choose **Day**, **Dusk** or **Night** on the home screen or in Match setup. You can switch during a local game from the pause menu. Hall starts in daylight and other venues start at night until you pick a time. Night games use golden floodlights. At the Hall, the four lamps on each net post also light up at night. The yellow net extends to the ground on every court.
 - Zoom from **0.8× to 1.6×** with the buttons at the top of the court, a mouse wheel or a two-finger pinch on open court. Tap the number to reset to 1.0×. Time and zoom are saved in this browser.
 - Local Quick Match ends at seven points. Classic Singles and online matches use best of three games to 21, win by two, capped at 30. Street Tournament has three successive best-of-three matches of increasing difficulty.
 - The red dot marks the server. After the countdown, use a shot to serve. Yellow serves short. Serve direction follows the score. Move into position yourself between rallies.
-- **Control your own movement** with the stick, WASD or arrows. Accelerate into a run, brake to reverse direction, and move more slowly sideways or backwards. Release to stop immediately. There's no automatic chase, dive travel or reset after a point. Your online opponent also moves manually.
+- **Control your own movement** with the stick, WASD or arrows. Accelerate into a run, brake to reverse direction, and move more slowly sideways or backwards. Release to stop immediately. Your position carries over between rallies.
+- **Shuttle assist** defaults to **Light**. If you leave the controls idle, your player can take one step of up to 85 cm toward an incoming shot. Move, jump or dive to take over for the rest of that shot. You still choose and time every hit. Select **Match setup → Shuttle assist → Off** for fully manual movement. Each player’s choice is saved in their browser and applies to solo and online matches.
 - Move to the blue landing ring and time a shot as the shuttle comes within reach. A white outline shows a queued shot. Use left and right to aim. Jump just before smashing a high return. Low smashes can catch the net. Dive extends your reach and has a cooldown.
 
 | Action | Touch | Keyboard |

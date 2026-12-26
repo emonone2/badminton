@@ -147,6 +147,7 @@ export class Rally {
   reset(initial = false) {
     this.hits = 0
     this.flight = null
+    this.assist = null
     this.request = null
     this.last = ''
     this.winner = null
@@ -257,8 +258,10 @@ export class Rally {
     this.phase = 'play'
     this.hits++
     this.request = null
+    if (this.assist?.started) p.vx = p.vz = 0
     this.flight = new Flight(this.pos, x, -s * z, duration, shot, netFault)
     this.receiver = 1 - i
+    this.assist = this.planStep()
     this.replay?.record(this)
     this.emit('hit', { shot, i, jumping })
     if (this.online) return
@@ -284,7 +287,44 @@ export class Rally {
       p.vx = p.vz = 0
     })
     this.flight = null
+    this.assist = null
     this.emit('score', { winner, reason, last: this.last, outcome: this.outcome })
+  }
+  // Take one short step toward the descending shuttle. Leave enough
+  // space for contact in front of the body, even on a fast, low smash.
+  planStep() {
+    const i = this.receiver,
+      f = this.flight
+    if ((!this.online && i === 1) || this.opt.assists?.[i] === false || f.out) return null
+    const crossing = f.netTime()
+    if (f.at(crossing).y <= 1.55) return null
+    const p = this.players[i],
+      target = f.at(Math.max(crossing, f.time - 0.16))
+    target.z = p.side * limit(p.side * target.z + 0.32, 0.38, 6.86)
+    const gap = distance(p, target)
+    if (gap <= 0.5) return null
+    const k = Math.min(0.85, gap - 0.5) / gap
+    return { x: mix(p.x, target.x, k), z: mix(p.z, target.z, k), started: false }
+  }
+  stepTowardShuttle(p, axis, dt) {
+    const target = this.assist
+    // Once the receiver takes over, releasing the stick must still stop them.
+    if (axis.x || axis.z || p.air || p.dive) {
+      if (target.started) p.vx = p.vz = 0
+      this.assist = null
+      return false
+    }
+    const elapsed = this.flight.t - 0.18
+    if (elapsed <= 0) return false
+    const gap = distance(p, target)
+    if (gap < 0.01) {
+      this.assist = null
+      return false
+    }
+    target.started = true
+    const speed = Math.min(1.65, elapsed * 10, gap * 8)
+    this.move(p, (target.x - p.x) / gap, (target.z - p.z) / gap, dt, speed)
+    return true
   }
   move(p, dx, dz, dt, speed) {
     const len = Math.max(1, Math.hypot(dx, dz))
@@ -296,7 +336,7 @@ export class Rally {
       p.vx = mix(p.vx, dx * speed, follow)
       p.vz = mix(p.vz, dz * speed, follow)
     } else if (!dx && !dz) {
-      // Movement is manual. The instant stop also applies on a jump or dive.
+      // The instant stop also applies on a jump or dive.
       p.vx = p.vz = 0
     } else {
       // A short split step starts the run. Shuffling and backpedalling are
@@ -365,6 +405,7 @@ export class Rally {
     for (let i = 0; i < (this.online ? 2 : 1); i++) {
       const p = this.players[i],
         axis = this.inputs[i]
+      if (i === this.receiver && this.assist && this.stepTowardShuttle(p, axis, dt)) continue
       const speed = p.dive > 0.37 ? 7.25 : p.dive ? 1.2 : 4.38 + 0.021 * athletes[p.id].speed
       this.move(p, axis.x, axis.z, dt, speed)
     }

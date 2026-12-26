@@ -130,8 +130,90 @@ test('manual stick inputs support a full quick match at each difficulty', (t) =>
   }
 })
 
-test('humans stay put on release, dive, jump, incoming shots and new service', () => {
-  const game = new Rally({ ...base, online: true, assist: true }, () => {})
+test('one light step moves only the receiver and never hits for them', () => {
+  for (const [online, hz] of [
+    [false, 120],
+    [true, 60],
+  ]) {
+    const game = new Rally({ ...base, online }, () => {})
+    const receiver = online ? 1 : 0
+    game.score.server = 1 - receiver
+    game.reset(true)
+    game.phase = 'serve'
+    game.strike(1 - receiver, 'clear')
+    const p = game.players[receiver],
+      server = game.players[1 - receiver]
+    const pos = (p) => [p.x, p.z]
+    const [x, z] = pos(p),
+      start = pos(server)
+    const { x: tx, z: tz } = game.flight
+    for (let n = 0; n < hz * 1.5; n++) {
+      game.update(1 / hz, idle, idle)
+      if (n < hz * 0.17) assert.deepEqual(pos(p), [x, z])
+      assert.ok(Math.hypot(p.vx, p.vz) <= 1.651)
+      if (online) assert.deepEqual(pos(server), start)
+    }
+    const travel = Math.hypot(p.x - x, p.z - z)
+    assert.ok(travel > 0.8 && travel <= 0.85)
+    assert.ok(Math.hypot(tx - p.x, tz - p.z) < Math.hypot(tx - x, tz - z))
+    assert.ok(p.step > 0)
+    const stopped = pos(p)
+    stepUntil(game, () => game.phase === 'serve')
+    assert.deepEqual(pos(p), stopped)
+    assert.equal(game.score.points[1 - receiver], 1)
+  }
+})
+
+test('the receiver steps forward for a drop, back for a clear and leaves net faults alone', (t) => {
+  t.mock.method(Math, 'random', () => 0.5)
+  for (const kind of ['drop', 'clear', 'smash', 'net']) {
+    const g = new Rally({ ...base, online: true }, () => {})
+    g.phase = 'play'
+    g.pos = { x: 1, z: 3, y: kind === 'net' ? 0.4 : 2.1 }
+    const p = g.players[1],
+      { x, z } = p
+    g.strike(0, kind === 'net' ? 'smash' : kind)
+    stepUntil(g, () => g.phase === 'point')
+    if (kind === 'drop') assert.ok(p.z > z)
+    if (kind === 'clear') assert.ok(p.z < z)
+    if (kind === 'smash') assert.ok(p.x > x)
+    if (kind === 'net') {
+      assert.equal(g.reason, kind)
+      assert.deepEqual([p.x, p.z], [x, z])
+    }
+  }
+})
+
+test('manual movement overrides an active step immediately and releasing stops it for that shot', () => {
+  const game = new Rally({ ...base, online: true }, () => {})
+  game.phase = 'serve'
+  game.action('clear')
+  const p = game.players[1]
+  stepUntil(game, () => game.flight.t > 0.43)
+  assert.ok(p.vz < 0)
+  game.update(1 / 120, idle, { x: 0, z: 1 })
+  assert.ok(p.vz > 0)
+  const { x, z } = p
+  stepUntil(game, () => game.phase === 'point')
+  assert.deepEqual([p.x, p.z], [x, z])
+})
+
+test('either player can turn off the assist independently', () => {
+  for (const i of [0, 1]) {
+    const game = new Rally({ ...base, online: true, assists: [i !== 0, i !== 1] }, () => {})
+    game.score.server = 1 - i
+    game.reset(true)
+    game.phase = 'serve'
+    const p = game.players[i],
+      { x, z } = p
+    game.action('clear', 1 - i)
+    stepUntil(game, () => game.phase === 'point')
+    assert.deepEqual([p.x, p.z], [x, z])
+  }
+})
+
+test('humans stay put on release, dive, jump and new service', () => {
+  const game = new Rally({ ...base, online: true }, () => {})
   stepUntil(game, () => game.phase === 'serve')
   for (let i = 0; i < 10; i++) game.update(1 / 60, { x: -1, z: 1 }, { x: 1, z: -1 })
   const pos = () => game.players.map((p) => [p.x, p.z])

@@ -279,15 +279,22 @@ function fence(root) {
   for (let i = 0; i < 68; i++) box(root, 0x343c40, 5 + i * 0.21, 1.34, -12.4, 0.039, 0.87, 0.041)
   box(root, 0x505154, 12, 1.76, -12.4, 15, 0.056, 0.065)
 }
-function net(root) {
+function net(root, flare) {
   courtNet(root, 6.31, 0.033)
+  const bulbs = new T.MeshBasicMaterial()
+  const housing = new T.MeshBasicMaterial({ color: 0x493435 })
+  const lights = group(root)
   for (let s of [-1, 1]) {
     const x = s * 3.16
     rod(root, 0xc52329, V(x, 0, 0), V(x, 1.95, 0), 0.026)
-    box(root, 0x694637, x, 1.92, 0, 0.24, 0.24, 0.074)
+    box(root, housing, x, 1.92, 0, 0.24, 0.24, 0.074)
     for (let i of [-1, 1])
       for (let j of [-1, 1])
-        orb(root, 0xe0d6bf, x + 0.069 * i, 1.92 + 0.069 * j, 0.049, 0.028, 0.028, 0.028)
+        orb(root, bulbs, x + 0.069 * i, 1.92 + 0.069 * j, 0.049, 0.035, 0.035, 0.035)
+    flare(lights, x, 1.92, 0.11, 0xff9d10, 1.8, 0.68)
+    const lamp = new T.PointLight(0xffad22, 9, 3.9, 1.85)
+    lamp.position.set(x - s * 0.09, 1.92, 0.14)
+    lights.add(lamp)
     const chair = group(root, s * 4.09, 0, 0.32),
       color = s === -1 ? 0x0d9ba7 : 0x9a352f
     chair.rotation.y = -s * 1.18
@@ -299,6 +306,10 @@ function net(root) {
       box(chair, color, i * 0.065, 0.634, -0.204, 0.038, 0.398, 0.036).rotation.x = -0.127
     box(chair, color, 0, 0.845, -0.23, 0.45, 0.086, 0.052)
   }
+  return (period) => {
+    lights.visible = period === 2
+    bulbs.color.setHex(lights.visible ? 0xffcf43 : 0xb9ad94)
+  }
 }
 export function makeCampus(scene, r, lite, flare) {
   const root = group(scene)
@@ -307,7 +318,7 @@ export function makeCampus(scene, r, lite, flare) {
   const fixtures = campusFixtures(root, flare)
   const shade = groundShade(root, trees)
   fence(root)
-  net(root)
+  const netLights = net(root, flare)
   const soil = graphic(1024, 2048, (c, w, h) => grass(c, w, h, r))
   const strip = graphic(256, 256, (c, w, h) => {
     c.fillStyle = '#8d9059'
@@ -361,6 +372,7 @@ export function makeCampus(scene, r, lite, flare) {
       turf.material.emissiveIntensity = [0.18, 0.41, 0.52][period]
       windows(period)
       fixtures(period)
+      netLights(period)
       shade(period, depth)
     },
   }
