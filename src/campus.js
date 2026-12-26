@@ -1,3 +1,5 @@
+import { plantTrees } from './trees.js'
+import { groundShade, campusFixtures } from './lighting.js'
 import * as T from 'three'
 import { V, box, group, orb, shape, rod, panel, graphic } from './model.js'
 const PI = Math.PI
@@ -52,6 +54,13 @@ function grass(c, w, h, r) {
     c.fillStyle = r() > 0.5 ? '#51380d50' : '#fff6b76b'
     c.fillRect(x, z, 0.011 + r() * 0.019, 0.026 + r() * 0.037)
   }
+  c.restore()
+  markCourt(c, w, h)
+}
+function markCourt(c, w, h) {
+  c.save()
+  c.translate(w / 2, h / 2)
+  c.scale(w / 12, h / 22)
   for (const s of [-1, 1]) {
     c.beginPath()
     for (const x of [2.59, 3.05]) {
@@ -69,29 +78,6 @@ function grass(c, w, h, r) {
     c.stroke()
     c.lineWidth = 0.044
     c.strokeStyle = '#ffe379'
-    c.stroke()
-  }
-  // Soft penumbra and broken leaf shadows baked into the playing surface.
-  for (let j = 0; j < 56; j++) {
-    const x = 5.4 - r() * 3 - (j % 3 === 0 ? 6 : 0),
-      z = r() * 24 - 12
-    if (x < 2 && z < 5 && z > -6) continue
-    for (let k = 0; k < 65; k++) {
-      const X = x + (r() + r() - 1) * 2,
-        Y = z + r() + r() - 1
-      c.fillStyle = 'rgba(20,32,61,' + (0.025 + 0.075 * r()) + ')'
-      c.beginPath()
-      c.ellipse(X, Y, 0.06 + r() * 0.38, 0.05 + r() * 0.16, r() - 0.5, 0, 2 * PI)
-      c.fill()
-    }
-  }
-  c.fillStyle = '#1e1e3447'
-  for (const x of [-3.16, 3.16]) {
-    c.beginPath()
-    c.moveTo(x, 0)
-    c.lineTo(x - 1.27, -0.67)
-    c.lineWidth = 0.036
-    c.strokeStyle = '#19203865'
     c.stroke()
   }
   c.restore()
@@ -122,11 +108,11 @@ function hall(root, r) {
   const red = 0xc64c50,
     grids = ['#392d2b', '#292632', '#554744', '#e5c185', '#49413b'].map(
       (v, i) =>
-        new T.MeshStandardMaterial({
+        new T.MeshLambertMaterial({
           map: graphic(256, 256, (c, w, h) => grille(c, w, h, v, i === 3 ? 52 : i === 4 ? 8 : 16)),
-          roughness: 0.36,
         }),
     )
+  for (const g of grids) g.emissiveMap = g.map
   const rear = group(root, 0, 0, -13.4),
     side = group(root, -8.55, 0, 0)
   side.rotation.y = PI / 2
@@ -179,10 +165,11 @@ function hall(root, r) {
     c.textAlign = 'center'
     c.fillText('শের-ই-বাংলা এ কে ফজলুল হক হল', 512, 81, 983)
   })
+  const fascia = new T.MeshBasicMaterial({ map: title })
   for (const [y, h, mat] of [
     [3.69, 0.26, blue],
     [3.67, 0.12, red],
-    [4.06, 0.57, new T.MeshBasicMaterial({ map: title })],
+    [4.06, 0.57, fascia],
   ]) {
     const radius = y === 3.67 ? 5.42 : 5.4
     shape(
@@ -215,63 +202,15 @@ function hall(root, r) {
   box(root, 0xc73532, -4.98, 0.115, -9.45, 1.5, 0.23, 1.21)
   for (let i = 0; i < 2; i++)
     rod(root, 0xbdbbb3, V(-5.35 + i * 0.74, 0.2, -9.45), V(-5.35 + i * 0.74, 7, -9.45), 0.045, 0.033)
-}
-function greenery(root, r, lite) {
-  const leaf = graphic(256, 256, (c, w, h) => {
-    for (let i = 0; i < 2000; i++) {
-      const t = r() * 2 * PI,
-        b = Math.pow(r(), 0.7) * 118,
-        x = w / 2 + Math.cos(t) * b,
-        y = h / 2 + Math.sin(t) * b
-      c.fillStyle = ['#183f32', '#385a2d', '#315139', '#688039', '#9ea740'][
-        Math.floor((1 - y / 256) * 2.6 + r() * 2.38)
-      ]
-      c.beginPath()
-      c.ellipse(x, y, 4 + r() * 8, 2 + r() * 3, r() * PI, 0, 2 * PI)
-      c.fill()
-    }
-  })
-  const crown = new T.MeshBasicMaterial({ map: leaf, side: T.DoubleSide, alphaTest: 0.46 })
-  const bark = 0x503e32,
-    branch = new T.CylinderGeometry(0.64, 1, 1, 9)
-  for (const [x, z] of [
-    [6.18, -10.51],
-    [9.1, -5.6],
-    [8.7, 1],
-    [9.6, 6.7],
-    [12, -14],
-    [14, -3],
-    [17, 1],
-    [4.6, -17],
-  ]) {
-    const fork = V(x - 0.33, 2.55 + r(), z)
-    const limb = (a, b, width) => {
-      let d = b.clone().sub(a)
-      const m = shape(root, branch, bark, ...a.clone().lerp(b, 0.5).toArray(), width, d.length(), width)
-      m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize())
-    }
-    limb(V(x, -0.4, z), fork, 0.42)
-    for (let j = 0; j < 8; j++) {
-      const t = j * 2.4,
-        end = fork.clone().add(V(Math.cos(t) * 2.48, 1.31 + 2.4 * r(), Math.sin(t) * 2.48))
-      const mid = fork.clone().lerp(end, 0.58)
-      mid.y -= 0.36
-      limb(fork, mid, 0.18)
-      limb(mid, end, 0.126)
-      for (let n = 0; n < (lite ? 3 : 8); n++) {
-        let b = panel(
-          root,
-          crown,
-          end.x + r() * 2 - 1,
-          end.y + r() * 2 - 0.55,
-          end.z + r() * 2 - 1,
-          2.2 + r() * 1.5,
-          2 + r(),
-        )
-        b.rotation.set((r() - 0.6) * PI, r() * PI, r() * PI)
-      }
-    }
+  return (period) => {
+    fascia.color.setHex([0xffffff, 0xffdcc6, 0xd0d7ff][period])
+    grids.forEach((mat, i) => {
+      mat.emissive.setHex(i === 1 ? 0x7097ff : 0xffb96d)
+      mat.emissiveIntensity = [0, 0.45, 1][period] * [2, 0.22, 4.1, 1.35, 1.15][i]
+    })
   }
+}
+function fence(root) {
   box(root, 0x827e73, 12, 0.48, -12.4, 15, 0.96, 0.26)
   for (let i = 0; i < 68; i++) box(root, 0x343c40, 5 + i * 0.21, 1.34, -12.4, 0.039, 0.87, 0.041)
   box(root, 0x505154, 12, 1.76, -12.4, 15, 0.056, 0.065)
@@ -324,10 +263,13 @@ function net(root) {
     box(chair, color, 0, 0.845, -0.23, 0.45, 0.086, 0.052)
   }
 }
-export function makeCampus(scene, r, lite) {
+export function makeCampus(scene, r, lite, flare) {
   const root = group(scene)
-  hall(root, r)
-  greenery(root, r, lite)
+  const windows = hall(root, r)
+  const trees = plantTrees(root, r, lite)
+  const fixtures = campusFixtures(root, flare)
+  const shade = groundShade(root, trees)
+  fence(root)
   net(root)
   const soil = graphic(1024, 2048, (c, w, h) => grass(c, w, h, r))
   const strip = graphic(256, 256, (c, w, h) => {
@@ -340,7 +282,22 @@ export function makeCampus(scene, r, lite) {
   })
   strip.wrapS = strip.wrapT = T.RepeatWrapping
   strip.repeat.set(17, 16)
-  panel(root, new T.MeshStandardMaterial({ map: soil, roughness: 1 }), 0, 0, 0, 12, 22).rotation.x = -PI / 2
+  // Reflective court tape stays legible at the edge of the floodlight beams.
+  const tape = graphic(512, 1024, (c, w, h) => {
+    c.fillStyle = '#000'
+    c.fillRect(0, 0, w, h)
+    markCourt(c, w, h)
+  })
+  const turf = panel(
+    root,
+    new T.MeshStandardMaterial({ map: soil, roughness: 1, emissiveMap: tape, emissive: 0xffffdd }),
+    0,
+    0,
+    0,
+    12,
+    22,
+  )
+  turf.rotation.x = -PI / 2
   box(root, new T.MeshStandardMaterial({ map: strip }), 0, -0.135, 0, 59, 0.21, 55)
   const paving = graphic(384, 256, (c, w, h) => {
     c.fillStyle = '#cfbcad'
@@ -360,5 +317,14 @@ export function makeCampus(scene, r, lite) {
   for (const x of [-6.61, 6.61])
     for (let j = 0; j < 18; j++) box(root, stone, x, 0.004, j * 1.55 - 12, 2.67, 0.086, 1.541)
   for (let j = 0; j < 13; j++) box(root, 0xc2b5a2, j * 1.55 - 8, 0.007, -10.68, 1.54, 0.086, 2.31)
-  return root
+  return {
+    root,
+    wind: trees.wind,
+    illuminate(period, depth) {
+      turf.material.emissiveIntensity = [0.18, 0.41, 0.52][period]
+      windows(period)
+      fixtures(period)
+      shade(period, depth)
+    },
+  }
 }

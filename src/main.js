@@ -1,3 +1,4 @@
+import { periods, validPeriod, defaultPeriod, cameraZoom, zoomMin, zoomMax } from './environment.js'
 import { loadRigs } from './model.js'
 import { Online } from './online.js'
 import { Rally, athletes } from './sport.js'
@@ -14,6 +15,8 @@ const opt = {
   level: 1,
   player: 0,
   arena: 3,
+  zoom: 100,
+  period: null,
   quality: 2,
   music: 24,
   effects: 80,
@@ -28,6 +31,8 @@ const opt = {
 try {
   Object.assign(opt, JSON.parse(localStorage.getItem('badminton1') || '{}'))
 } catch {}
+opt.zoom = cameraZoom(opt.zoom)
+const period = () => (validPeriod(opt.period) ? opt.period : defaultPeriod(opt.arena))
 const persist = () => {
   try {
     localStorage.setItem('badminton1', JSON.stringify(opt))
@@ -192,7 +197,14 @@ function connect(type) {
     return
   }
   onlineError = ''
-  const options = { type, code: 'BADMINTON-' + digits, id: opt.player, arena: opt.arena, url: serverURL }
+  const options = {
+    type,
+    code: 'BADMINTON-' + digits,
+    id: opt.player,
+    arena: opt.arena,
+    period: period(),
+    url: serverURL,
+  }
   const ui = {
     room(r) {
       if (!net.game) {
@@ -230,9 +242,19 @@ function action(shot) {
   } else game.action(shot)
 }
 
+const venues = () => tr(['Dhaka', 'Arena', 'League', 'Hall'], ['ঢাকা', 'অ্যারেনা', 'লিগ', 'হল'])
+function timeOptions() {
+  const labels = tr(['Day', 'Dusk', 'Night'], ['দিন', 'সন্ধ্যা', 'রাত'])
+  return `<div class="opts periods" role="group" aria-label="${tr('Time of day', 'সময়')}">${periods
+    .map(
+      (key, i) =>
+        `<button type="button" data-do="set-period-${i}" aria-pressed="${i === period()}" class="${i === period() ? 'chosen' : ''}">${icon(key)}${labels[i]}</button>`,
+    )
+    .join('')}</div>`
+}
 function home() {
   return `<section class="home"><h1>BADMINTON</h1>
-  <p class="tag">${opt.arena === 3 ? tr('Fazlul Huq Hall<br>Campus court', 'ফজলুল হক হল<br>ক্যাম্পাস কোর্ট') : tr('Winter mist, hot tea<br>and a night on court!', 'কুয়াশা, গরম চা আর<br>রাতের কোর্টে উত্তেজনা!')}</p>
+  <div class="tag">${opt.arena === 3 ? tr('Fazlul Huq Hall', 'ফজলুল হক হল') : venues()[opt.arena]}${timeOptions()}</div>
   <div class="home-tools">${circle('settings', 'settings', tr('Settings', 'সেটিংস'))}${btn('language', tr('বাংলা', 'EN'), 'round')}</div>
   <div class="shotlist">${shots.map((s, i) => btn('help', moves()[i], '', artButton(s) + moves()[i])).join('')}</div>
   ${btn('setup', tr('Match setup', 'ম্যাচ সেটআপ'), 'mode', '<strong>' + modes()[opt.mode] + '</strong><small>' + subtitles()[opt.mode] + '</small>' + icon('cup'))}
@@ -255,11 +277,12 @@ function setup() {
         tr('Difficulty', 'কঠিনতার মাত্রা'),
         tr(['Easy', 'Medium', 'Hard', 'Pro'], ['সহজ', 'মাঝারি', 'কঠিন', 'প্রো']),
       ) +
-      choose(
-        'arena',
-        tr('Venue', 'কোর্ট'),
-        tr(['Dhaka', 'Arena', 'Night', 'Hall'], ['ঢাকা', 'অ্যারেনা', 'রাত', 'হল']),
-      ) +
+      choose('arena', tr('Venue', 'কোর্ট'), venues()) +
+      '<div class="setting"><label>' +
+      tr('Time of day', 'সময়') +
+      '</label>' +
+      timeOptions() +
+      '</div>' +
       '<p>' +
       subtitles()[opt.mode] +
       '</p><p>' +
@@ -359,9 +382,35 @@ function profile() {
       saveButton(),
   )
 }
+function zoomText() {
+  return num((opt.zoom / 100).toFixed(2).replace(/0$/, '')) + '×'
+}
+function zoomButtons() {
+  return (
+    '<div class="zoom" role="group" aria-label="' +
+    tr('Camera zoom', 'ক্যামেরা জুম') +
+    '">' +
+    btn('zoom-out', tr('Zoom out', 'জুম কমাও'), '', '−') +
+    btn('zoom-reset', tr('Reset zoom', 'জুম রিসেট'), '', '<span>' + zoomText() + '</span>') +
+    btn('zoom-in', tr('Zoom in', 'জুম বাড়াও'), '', '+') +
+    '</div>'
+  )
+}
+function updateZoom(value) {
+  opt.zoom = cameraZoom(value)
+  const readout = $('.zoom span')
+  if (!readout) return
+  readout.textContent = zoomText()
+  $('[data-do="zoom-out"]').disabled = opt.zoom === zoomMin
+  $('[data-do="zoom-in"]').disabled = opt.zoom === zoomMax
+}
+function changeZoom(value) {
+  updateZoom(value)
+  persist()
+}
 function hud() {
   return `<div class="hud">${circle('mute', opt.mute ? 'mute' : 'sound', tr('Sound', 'শব্দ'))}${circle('pause', 'pause', tr('Pause', 'বিরতি'))}
-  ${net ? '<div id="netInfo"></div>' : ''}<div id="score"></div><span id="rally"></span><div id="hint" role="status"></div>
+  ${zoomButtons()}${net ? '<div id="netInfo"></div>' : ''}<div id="score"></div><span id="rally"></span><div id="hint" role="status"></div>
   <div id="stick"><div id="thumb"></div><kbd>W A S D</kbd></div>
   <button id="jump" data-shot="jump">${tr('Jump', 'লাফ')}<span class="space"> · Space</span></button>
   ${shots.map((s, i) => `<button id="${s}" class="action" aria-label="${moves()[i]}" data-shot="${s}">${artButton(s)}<kbd>${['J', 'L', 'K', 'I'][i]}</kbd></button>`).join('')}</div>`
@@ -394,6 +443,11 @@ function pause() {
     (net ? onlineName() : modes()[opt.mode]) +
     (!net && opt.mode === 0 ? ' • ' + tr('Round ', 'রাউন্ড ') + num(round + 1) : '') +
     '</p>' +
+    (net ? '' : timeOptions()) +
+    '<div class="cameraSetting">' +
+    tr('Camera zoom', 'ক্যামেরা জুম') +
+    zoomButtons() +
+    '</div>' +
     btn('resume', tr('Resume', 'চালিয়ে যাও'), 'primary') +
     btn('help', tr('How to play', 'কীভাবে খেলবে'), 'secondary') +
     btn('settings', tr('Settings', 'সেটিংস'), 'secondary') +
@@ -549,6 +603,8 @@ function controls() {
   if ($('#thumb')) $('#thumb').style.transform = 'translate(' + input.x * 38 + 'px,' + input.z * 38 + 'px)'
 }
 function clearInputs() {
+  touches.clear()
+  pinch = null
   keys.clear()
   stick = null
   joyX = joyZ = 0
@@ -562,6 +618,7 @@ function show(s) {
   document.documentElement.lang = opt.bn ? 'bn' : 'en'
   document.body.className = ['court', 'pause', 'result'].includes(s) ? '' : 'menu'
   ui.innerHTML = { home, lobby, profile, settings, setup, help, pause, result, court: hud }[s]()
+  if (s === 'court' || s === 'pause') updateZoom(opt.zoom)
   if ($('#endpoint')) $('#endpoint').value = serverURL
   if (s === 'court') {
     previousCount = 0
@@ -586,6 +643,10 @@ function newGame(playing = false) {
   }
 }
 function activate(action) {
+  if (action.startsWith('zoom-')) {
+    changeZoom(action === 'zoom-reset' ? 100 : opt.zoom + (action === 'zoom-in' ? 10 : -10))
+    return
+  }
   audio.begin()
   if (action === 'online' || action === 'leave' || (net && action === 'home')) {
     leaveOnline()
@@ -676,6 +737,46 @@ ui.addEventListener('input', (e) => {
 ui.addEventListener('change', (e) => {
   if (e.target.type === 'range') audio.preview(e.target.id)
 })
+window.addEventListener(
+  'wheel',
+  (e) => {
+    if (screen !== 'court' || e.ctrlKey || !e.deltaY) return
+    e.preventDefault()
+    changeZoom(opt.zoom - Math.sign(e.deltaY) * Math.min(10, Math.ceil(Math.abs(e.deltaY) / 6)))
+  },
+  { passive: false },
+)
+// A pinch must start on open court. Two thumbs using the stick and shots
+// must never move the camera.
+const touches = new Map()
+let pinch
+function separation() {
+  const [a, b] = touches.values()
+  return Math.hypot(a.x - b.x, a.y - b.y)
+}
+window.addEventListener('pointerdown', (e) => {
+  if (
+    screen !== 'court' ||
+    e.pointerType !== 'touch' ||
+    e.target.closest('button,#stick') ||
+    touches.size >= 2
+  )
+    return
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  if (touches.size === 2) pinch = { distance: Math.max(10, separation()), value: opt.zoom }
+})
+window.addEventListener('pointermove', (e) => {
+  if (!touches.has(e.pointerId)) return
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  if (pinch) updateZoom((pinch.value * separation()) / pinch.distance)
+})
+for (const type of ['pointerup', 'pointercancel'])
+  window.addEventListener(type, (e) => {
+    if (touches.delete(e.pointerId) && pinch) {
+      persist()
+      pinch = null
+    }
+  })
 function moveStick(e) {
   if (e.pointerId !== stick) return
   const r = $('#stick').getBoundingClientRect()
@@ -716,6 +817,17 @@ function release(e) {
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.addEventListener(ev, release)
 const bindings = { KeyJ: 'clear', KeyL: 'drop', KeyK: 'smash', KeyI: 'dive', Space: 'jump' }
 window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return
+  if (screen === 'court' || screen === 'pause') {
+    const zoomKey = { Equal: 10, NumpadAdd: 10, Minus: -10, NumpadSubtract: -10, Digit0: 0, Numpad0: 0 }[
+      e.code
+    ]
+    if (zoomKey !== undefined) {
+      e.preventDefault()
+      changeZoom(zoomKey === 0 ? 100 : opt.zoom + zoomKey)
+      return
+    }
+  }
   if (e.repeat) return
   if (e.code === 'Escape') {
     if (screen === 'lobby') activate('leave')
@@ -780,7 +892,9 @@ function frame(ms) {
   }
   view.draw(
     game,
-    net?.game ? { ...opt, arena: net.room.arena } : opt,
+    net?.game
+      ? { ...opt, arena: net.room.arena, period: net.room.period ?? defaultPeriod(net.room.arena) }
+      : { ...opt, period: period() },
     initialTime,
     dt,
     document.body.className === 'menu',

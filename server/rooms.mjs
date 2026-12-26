@@ -1,3 +1,4 @@
+import { validPeriod, defaultPeriod } from '../src/environment.js'
 import { randomBytes, randomInt } from 'node:crypto'
 import { WebSocketServer, WebSocket } from 'ws'
 import { Rally } from '../src/sport.js'
@@ -20,6 +21,7 @@ function inform(room) {
       seat: index,
       quick: room.quick,
       arena: room.arena,
+      period: room.period,
       seats: room.seats.map((s) => ({
         id: s.id,
         ready: s.ready,
@@ -60,12 +62,12 @@ export function attachRooms(server) {
       ws.close(1000)
     }
   }
-  function create(quick, arena) {
+  function create(quick, arena, period = defaultPeriod(arena)) {
     let code
     do {
       code = 'BADMINTON-' + randomInt(100000, 1000000)
     } while (rooms.has(code))
-    const r = { code, quick, arena, seats: [], events: [], activity: Date.now() }
+    const r = { code, quick, arena, period, seats: [], events: [], activity: Date.now() }
     rooms.set(code, r)
     return r
   }
@@ -120,7 +122,8 @@ export function attachRooms(server) {
             m.id > 3 ||
             !Number.isInteger(m.arena) ||
             m.arena < 0 ||
-            m.arena > 3
+            m.arena > 3 ||
+            (m.period !== undefined && !validPeriod(m.period))
           )
             return fail(ws, 'invalid')
           const quick = m.type === 'quick'
@@ -132,7 +135,7 @@ export function attachRooms(server) {
             room =
               quick &&
               [...rooms.values()].find((r) => r.quick && r.seats.length === 1 && connected(r.seats[0]))
-            if (!room) room = create(quick, m.arena)
+            if (!room) room = create(quick, m.arena, m.period)
           }
           index = room.seats.length
           const id = m.id === room.seats[0]?.id ? (m.id + 1) % 4 : m.id

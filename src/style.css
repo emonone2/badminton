@@ -980,3 +980,114 @@ kbd {
   border-radius: 12px;
   color: #9affca;
 }
+
+/* Light and camera controls */
+.home .tag {
+  margin: 4px 0 0 22px;
+  width: 227px;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.periods {
+  margin-top: 5px;
+}
+.periods button {
+  font-weight: 700;
+  gap: 5px;
+  color: #f8ede0;
+  background: #1818229c;
+  border-color: #ffeed433;
+}
+.periods svg {
+  width: 17px;
+  height: 17px;
+}
+.periods button:nth-child(1) svg {
+  color: #ffda72;
+}
+.periods button:nth-child(2) svg {
+  color: #ffac84;
+}
+.periods button:nth-child(3) svg {
+  color: #bdcbff;
+}
+.periods button.chosen:nth-child(1) {
+  background: #694522;
+  border-color: #ffd27e;
+}
+.periods button.chosen:nth-child(2) {
+  background: #713742;
+  border-color: #ffb08f;
+}
+.periods button.chosen:nth-child(3) {
+  background: #314581;
+  border-color: #bacdff;
+}
+.home .periods button {
+  min-height: 31px;
+  font-size: 13px;
+}
+.sheet:has(.periods) {
+  top: 20px;
+  padding-bottom: 18px;
+}
+.sheet:has(.periods) .setting {
+  margin-bottom: 12px;
+}
+.sheet:has(.periods) h2 {
+  margin: 0 0 14px;
+}
+.sheet:has(.periods) p {
+  font-size: 14px;
+  margin-top: 6px;
+}
+.dialog .periods {
+  margin-top: 18px;
+}
+.cameraSetting {
+  margin-top: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 15px;
+}
+.zoom {
+  display: flex;
+  align-items: center;
+  height: 39px;
+  padding: 0 1px;
+  color: #fff5df;
+  border: 1px solid #fff3d857;
+  border-radius: 20px;
+  box-shadow: 0 2px 8px #0003;
+  background: #161725ba;
+  backdrop-filter: blur(6px);
+}
+.zoom button {
+  width: 31px;
+  height: 100%;
+  font-size: 21px;
+  font-weight: 800;
+  border-radius: 18px;
+}
+.zoom button:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+.zoom button:nth-child(2) {
+  width: 37px;
+  font-size: 13px;
+  letter-spacing: -0.25px;
+}
+.hud .zoom {
+  position: absolute;
+  top: 13px;
+  left: 113px;
+  margin-top: calc(-1 * var(--extra));
+}
+.cameraSetting .zoom button {
+  width: 44px;
+}
+.hud .round {
+  background: #16172597;
+}

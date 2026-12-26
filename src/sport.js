@@ -281,16 +281,47 @@ export class Rally {
     this.emit('score', { winner, reason, last: this.last, outcome: this.outcome })
   }
   move(p, dx, dz, dt, speed) {
-    let len = Math.max(1, Math.hypot(dx, dz)),
-      k = p.side === -1 && !this.online ? 1 - Math.exp(-dt * 15) : 1
-    p.vx = mix(p.vx, (dx / len) * speed, k)
-    p.vz = mix(p.vz, (dz / len) * speed, k)
+    const len = Math.max(1, Math.hypot(dx, dz))
+    dx /= len
+    dz /= len
+    const human = this.online || p.side === 1
+    if (!human) {
+      const follow = 1 - Math.exp(-dt * 15)
+      p.vx = mix(p.vx, dx * speed, follow)
+      p.vz = mix(p.vz, dz * speed, follow)
+    } else if (!dx && !dz) {
+      // Movement is manual. The instant stop also applies on a jump or dive.
+      p.vx = p.vz = 0
+    } else {
+      // A short split step starts the run. Shuffling and backpedalling are
+      // slower than a forward drive. Limit the acceleration of the whole vector.
+      const back = Math.max(0, dz * p.side)
+      const top = speed * (1 - 0.08 * dx * dx - 0.14 * back * back)
+      const x = dx * top,
+        z = dz * top
+      const airborne = p.air > 0 && p.air < 0.54
+      const braking = p.vx * (x - p.vx) + p.vz * (z - p.vz) < 0
+      const push = airborne ? (p.air > 0.4 ? 9 : 3.5) : braking ? 35 : 17
+      const start = !p.vx && !p.vz && !airborne ? 1.45 : 0
+      const delta = Math.hypot(x - p.vx, z - p.vz)
+      const k = delta === 0 ? 1 : Math.min(1, (start + push * dt) / delta)
+      p.vx = dx ? mix(p.vx, x, k) : 0
+      p.vz = dz ? mix(p.vz, z, k) : 0
+    }
+    const oldX = p.x,
+      oldZ = p.z
     p.x = limit(p.x + p.vx * dt, -3.03, 3.03)
     p.z = p.side * limit(p.z * p.side + p.vz * p.side * dt, 0.38, 6.86)
-    let prev = p.step
-    p.step += dt * Math.hypot(p.vx, p.vz) * 3.4
-    if (!p.air && !p.dive && Math.floor(prev / Math.PI) !== Math.floor(p.step / Math.PI))
-      this.emit('step', p.side)
+    if (p.x === oldX) p.vx = 0
+    if (p.z === oldZ) p.vz = 0
+    // Measure actual ground travel. Holding the stick against the boundary
+    // cannot keep triggering steps, and a jump never plays running sounds.
+    const travel = Math.hypot(p.x - oldX, p.z - oldZ)
+    if (!travel || p.air || p.dive) return
+    const stride = 0.53 + 0.161 * Math.min(6, Math.hypot(p.vx, p.vz))
+    const prev = p.step
+    p.step += (Math.PI * travel) / stride
+    if (Math.floor(prev / Math.PI) !== Math.floor(p.step / Math.PI)) this.emit('step', p.side)
   }
   update(dt, input, other = { x: 0, z: 0 }) {
     this.clock += dt

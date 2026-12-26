@@ -10,7 +10,8 @@
     "test": "node --test",
     "test:audio": "npm run build && node checks/audio.mjs",
     "test:match": "node checks/match.mjs",
-    "test:online": "npm run build && node checks/online.mjs"
+    "test:online": "npm run build && node checks/online.mjs",
+    "test:environment": "npm run build && node checks/environment.mjs"
   },
   "dependencies": {
     "@fontsource/baloo-2": "5.2.6",

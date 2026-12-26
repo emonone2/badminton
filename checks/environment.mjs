@@ -1,0 +1,84 @@
+import { chromium } from 'playwright'
+import { readFile } from 'node:fs/promises'
+import assert from 'node:assert/strict'
+
+const html = await readFile('dist/index.html')
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH,
+  args: ['--enable-unsafe-swiftshader'],
+})
+try {
+  const page = await browser.newPage({
+    viewport: { width: 360, height: 640 },
+    isMobile: true,
+    hasTouch: true,
+  })
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error))
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text().slice(0, 300))
+  })
+  await page.route('https://badminton.test/**', (route) =>
+    route.fulfill({ body: html, contentType: 'text/html; charset=utf-8' }),
+  )
+  await page.goto('https://badminton.test/')
+  const button = (action) => page.locator('[data-do="' + action + '"]')
+  const zoom = async (value) =>
+    page.waitForFunction((v) => JSON.parse(localStorage.badminton1).zoom === v, value)
+  const selected = async (index) =>
+    assert.equal(await button('set-period-' + index).getAttribute('aria-pressed'), 'true')
+  await selected(0)
+  await button('set-period-1').tap()
+  await selected(1)
+  await button('play').tap()
+  await button('zoom-in').tap()
+  await zoom(110)
+  await button('zoom-reset').tap()
+  await zoom(100)
+
+  // Browser-generated multi-touch events trigger the normal pointer capture
+  // and cancellation paths, including simultaneous stick and shot input.
+  const session = await page.context().newCDPSession(page)
+  const touch = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
+  const left = { x: 120, y: 302, id: 1 }
+  await touch('touchStart', left, { x: 220, y: 302, id: 2 })
+  await touch('touchMove', left, { x: 260, y: 302, id: 2 })
+  await touch('touchEnd')
+  await zoom(140)
+  const center = async (id, n) => {
+    const { x, y, width, height } = await page.locator('#' + id).boundingBox()
+    return { x: x + width / 2, y: y + height / 2, id: n }
+  }
+  const stick = await center('stick', 1),
+    clear = await center('clear', 2)
+  await touch('touchStart', stick, clear)
+  await touch('touchMove', { ...stick, x: stick.x + 28 }, clear)
+  await touch('touchEnd')
+  await zoom(140)
+  await button('pause').tap()
+  await selected(1)
+  await button('set-period-2').tap()
+  await selected(2)
+  await button('zoom-in').tap()
+  await zoom(150)
+  await button('resume').tap()
+  await page.setViewportSize({ width: 850, height: 510 })
+  await page.keyboard.press('=')
+  await zoom(160)
+  assert.ok(await button('zoom-in').isDisabled())
+  await page.keyboard.press('0')
+  await zoom(100)
+  await page.mouse.wheel(0, 120)
+  await zoom(90)
+  await page.keyboard.press('-')
+  await zoom(80)
+  assert.ok(await button('zoom-out').isDisabled())
+  await page.reload()
+  await selected(2)
+  await button('play').tap()
+  assert.ok(await button('zoom-out').isDisabled())
+  assert.deepEqual(errors, [])
+  console.log('Day, dusk, night, pause, touch zoom, stick + shot, keyboard, wheel and reload passed')
+} finally {
+  await browser.close()
+}

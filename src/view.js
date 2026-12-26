@@ -1,3 +1,4 @@
+import { shadows } from './shadows.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { athletes, limit } from './sport.js'
@@ -38,68 +39,6 @@ function optimize(avatar) {
     })
   }
   return avatar
-}
-function shadows(scene) {
-  const texture = graphic(512, 512, () => {})
-  const target = texture.image.getContext('2d'),
-    world = V()
-  const layer = document.createElement('canvas')
-  layer.width = layer.height = 512
-  const c = layer.getContext('2d')
-  target.setTransform(32, 0, 0, 32, 256, 256)
-  texture.generateMipmaps = false
-  texture.minFilter = T.LinearFilter
-  let m = decal(scene, texture, 0, 0.01, 0, 16, 16)
-  m.rotation.x = -PI / 2
-  m.renderOrder = -2
-  c.setTransform(32, 0, 0, 32, 256, 256)
-  let daylight = false
-  const project = (bone, side) => {
-    bone.getWorldPosition(world)
-    if (daylight) return [world.x - 0.7 * world.y, world.z - 0.4 * world.y]
-    const f = world.y / Math.max(0.42, 2.95 - world.y)
-    return [world.x + (world.x - side * 3.74) * f, world.z * (1 + f)]
-  }
-  return (models, pos, day) => {
-    daylight = day
-    target.clearRect(-8, -8, 16, 16)
-    target.fillStyle = '#1b0d15'
-    c.lineCap = 'round'
-    c.lineJoin = 'round'
-    c.strokeStyle = c.fillStyle = '#180e19'
-    for (const a of models) {
-      let { x, z } = a.root.position
-      target.globalAlpha = 0.39
-      target.beginPath()
-      target.ellipse(x, z, 0.38, 0.16, 0, 0, 7)
-      target.fill()
-      for (const s of daylight ? [1] : [-1, 1]) {
-        const line = (width, ...bones) => {
-          c.beginPath()
-          c.lineWidth = width
-          bones.forEach((bone, j) => c[j ? 'lineTo' : 'moveTo'](...project(bone, s)))
-          c.stroke()
-        }
-        c.clearRect(-8, -8, 16, 16)
-        c.globalAlpha = 1
-        line(0.28, a.hips, a.arms[0].arm)
-        line(0.28, a.hips, a.arms[1].arm)
-        line(0.13, a.hips, a.head)
-        c.beginPath()
-        c.arc(...project(a.head, s), 0.145, 0, 7)
-        c.fill()
-        for (let { leg, knee, shoe } of a.legs) line(0.16, leg, knee, shoe)
-        for (let { arm, elbow, hand } of a.arms) line(0.18, arm, elbow, hand)
-        target.globalAlpha = 0.24
-        target.drawImage(layer, -8, -8, 16, 16)
-      }
-    }
-    target.globalAlpha = 0.65 / (1 + pos.y * 0.5)
-    target.beginPath()
-    target.ellipse(pos.x, pos.z, 0.128, 0.098, 0, 0, 7)
-    target.fill()
-    texture.needsUpdate = true
-  }
 }
 function shuttle(scene) {
   const g = group(scene)
@@ -236,7 +175,8 @@ export class View {
     this.r.shadowMap.type = T.PCFSoftShadowMap
     this.focus = 0
     this.follow = 0
-    this.zoom = 0
+    this.smashZoom = 0
+    this.magnification = 1
     this.look = 0
     this.resize(2)
   }
@@ -262,18 +202,19 @@ export class View {
   }
   draw(game, opt, t, dt, menu) {
     const { scene, cam, r } = this
-    const key = [opt.arena, opt.bn, opt.player].join('-')
+    const key = [opt.arena, opt.bn, opt.player, opt.period, opt.zoom].join('-')
     if (lite && menu && key === this.background) {
       const canvas = document.querySelector('#portrait')
       if (canvas && !canvas.dataset.loaded) this.portrait(canvas, opt.player, t)
       return
     }
     this.background = menu ? key : null
-    if (this.activeArena !== opt.arena) {
+    if (this.activeArena !== opt.arena || this.period !== opt.period) {
+      this.period = opt.period
       this.activeArena = opt.arena
       r.shadowMap.needsUpdate = true
     }
-    this.arena.set(opt.arena, opt.bn)
+    this.arena.set(opt.arena, opt.bn, opt.period, r.shadowMap.enabled)
     this.arena.update(t, game, opt.arena)
     this.models.forEach((m) => (m.root.visible = false))
     const active = game.players.map((p) => {
@@ -285,7 +226,7 @@ export class View {
       a.root.updateMatrixWorld(true)
       return a
     })
-    this.shade(active, game.pos, opt.arena === 3)
+    this.shade(active, game.pos, opt.arena, opt.period)
     this.bird(game)
     const p = game.players[0],
       smash = game.flight?.kind === 'smash'
@@ -293,11 +234,16 @@ export class View {
     this.focus += ((menu ? 0.76 * Math.sin(t * 0.24) : p.x * 0.76) - this.focus) * k
     this.follow += ((menu ? 0 : (p.z - 3.1) * 0.51) - this.follow) * k
     this.look += ((menu ? 0 : (p.z - 3.1) * 0.051) - this.look) * k
-    this.zoom += ((smash ? 0.85 : 0) - this.zoom) * k
+    this.smashZoom += ((smash ? 0.85 : 0) - this.smashZoom) * k
+    const targetZoom = menu ? 1 : opt.zoom / 100
+    this.magnification += (targetZoom - this.magnification) * (1 - Math.exp(-10 * dt))
+    cam.zoom = this.magnification
+    const close = Math.max(0, cam.zoom - 1)
     const offset = Math.max(0, 0.5625 / cam.aspect - 1)
-    cam.fov = 51.4 + offset * 34 - this.zoom * 1.6
-    cam.position.set(this.focus, 8.26 + this.follow * 0.47, 16.43 + this.follow - this.zoom * 0.51)
-    cam.lookAt(this.focus * 0.23, 0.038 - this.look, 0)
+    cam.fov = 51.4 + offset * 34 - this.smashZoom * 1.6
+    cam.position.set(this.focus, 8.26 + this.follow * 0.47, 16.43 + this.follow - this.smashZoom * 0.51)
+    // Reframe toward the near baseline at high zoom, particularly on narrow screens.
+    cam.lookAt(this.focus * (0.23 + 0.34 * close), 0.038 - this.look, close * (1.12 + 0.38 * this.follow))
     cam.updateProjectionMatrix()
     r.render(scene, cam)
     const canvas = document.querySelector('#portrait')

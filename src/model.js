@@ -1,3 +1,4 @@
+import { plantLeg } from './footwork.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import athleteModel from './assets/athlete.glb'
 import spectatorModel from './assets/spectator.glb'
@@ -205,11 +206,12 @@ export class Athlete {
   pose(p, t, preview = false) {
     const { root, body, head, hips } = this
     const s = p.side,
-      run = limit(Math.hypot(p.vx, p.vz) / 4, 0, 1),
-      swing = Math.sin(p.step),
+      speed = Math.hypot(p.vx, p.vz),
+      run = limit(speed / 4.7, 0, 1),
+      swing = Math.cos(p.step - 0.6),
       up = p.jump
     const landing = p.air > 0 && p.air < 0.14 ? 0.039 * Math.sin((PI * p.air) / 0.14) : 0
-    const bob = -landing + 0.012 * Math.sin(3 * t) + run * 0.055 * Math.abs(swing)
+    const bob = -landing + 0.012 * Math.sin(3 * t) + run * (0.03 * Math.sin(2 * p.step - 2.62) - 0.052)
     const dive = p.dive ? Math.sin((PI * p.dive) / 0.75) : 0,
       win = p.mood > 0,
       lose = p.mood < 0
@@ -219,16 +221,20 @@ export class Athlete {
     const celebrate = win ? 0.083 * Math.max(0, Math.sin(t * 8)) : 0
     root.position.set(p.x, 0, p.z)
     root.rotation.y = s < 0 ? PI : 0
-    hips.position.y = 0.918 + bob + up + celebrate - dive * 0.52 - (lose ? 0.06 : 0)
+    hips.position.y = 0.893 + bob + up + celebrate - dive * 0.52 - (lose ? 0.06 : 0)
     hips.rotation.x = -dive * 1.06
-    hips.rotation.z = -(p.vx * s) * 0.04
+    hips.rotation.z = -(p.vx * s) * 0.016
     body.rotation.x =
-      (preview ? 0.018 : -0.118) - run * 0.18 + (high ? 0.23 : -0.42) * hit - (lose ? 0.35 : 0)
+      (preview ? 0.018 : -0.118) +
+      p.vz * s * 0.027 -
+      run * 0.055 +
+      (high ? 0.23 : -0.42) * hit -
+      (lose ? 0.35 : 0)
     const turn = limit(p.vx * s * 0.06, -0.34, 0.34)
     body.rotation.y =
       -turn +
       (preview ? 0.31 : 0.11) +
-      swing * run * 0.31 +
+      swing * run * 0.17 +
       (back ? -0.87 : 0.82) * hit -
       (preview ? 0.04 : 0.16) * Math.sin(t * 3)
     head.rotation.x = -body.rotation.x * 0.65 + (preview ? -0.055 : 0.12) - (lose ? 0.48 : 0)
@@ -236,18 +242,19 @@ export class Athlete {
     for (let j = 0; j < 2; j++) {
       const dir = j ? 1 : -1,
         { leg, knee, shoe } = this.legs[j]
-      let phase = swing * dir * run,
-        stretch = up * (dir > 0 ? 1.23 : -0.72)
-      leg.rotation.x = 0.31 + landing * 3.1 + phase * 0.77 + stretch - (lose ? 0.1 : 0)
-      leg.rotation.z = dir * (0.122 + 0.095 * run) + phase * 0.14
-      knee.rotation.x = -0.53 - landing * 5.8 - Math.max(0, -phase) * 0.86 - up * 0.74
-      shoe.rotation.x = -0.17 * (phase * run) - 0.05 - knee.rotation.x * 0.28
+      const phase = swing * dir * run
+      if (up || dive) {
+        const stretch = up * (dir > 0 ? 1.23 : -0.72)
+        leg.rotation.set(0.31 + landing * 3.1 + stretch - dive * 0.22, 0, dir * (0.122 + 0.18 * dive))
+        knee.rotation.set(-0.53 - landing * 5.8 - up * 0.74 - 0.3 * dive, 0, 0)
+        shoe.rotation.set(-0.05 - knee.rotation.x * 0.28, 0, 0)
+      } else plantLeg(hips, this.legs[j], j, p, speed)
       const { arm, elbow, hand } = this.arms[j]
-      let lift = 0.34 - phase * 0.67 + Math.sin(t * 3) * 0.07,
-        wide = 0.18,
+      let lift = 0.34 - phase * p.vz * s * 0.102 + Math.sin(t * 3) * 0.07,
+        wide = 0.18 + Math.abs(p.vx) * 0.065,
         flex = 0.8
       if (j) {
-        lift = 0.47 - phase * 0.48
+        lift = 0.47 - phase * p.vz * s * 0.084
         wide = 0.51
         flex = 1.12
         if (preview) {

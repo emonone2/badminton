@@ -27,11 +27,11 @@ export class Online {
     ws.onopen = () => {
       if (this.closed) return ws.close()
       clearTimeout(timeout)
-      const { type, id, arena, code } = this.options
+      const { type, id, arena, period, code } = this.options
       this.send(
         this.room
           ? { type: 'resume', code: this.room.code, token: this.room.token }
-          : { type, id, arena, code },
+          : { type, id, arena, period, code },
       )
       const ping = () => {
         this.pingStart = performance.now()

@@ -36,12 +36,14 @@ async function fixture(t) {
 }
 test('private room capacity, validation, token authentication and leave', async (t) => {
   const open = await fixture(t)
-  const a = await open('create')
+  const a = await open('create', { period: 1 })
   const { code } = a.room
   assert.match(code, /^BADMINTON-[0-9]{6}$/)
-  const b = await open('join', { code, arena: 1 })
+  const b = await open('join', { code, arena: 1, period: 2 })
   assert.equal(b.room.seat, 1)
   assert.equal(b.room.arena, 3)
+  assert.equal(b.room.period, 1)
+  assert.equal((await open('create', { period: 3, expectError: true })).room.error, 'invalid')
   assert.deepEqual(
     b.room.seats.map((p) => p.id),
     [0, 1],
