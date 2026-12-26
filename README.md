@@ -4,6 +4,8 @@ Play singles in Bangla or English on a Three.js court. Choose a local opponent o
 
 ## Play now
 
+**[Android APK ডাউনলোড করুন](https://github.com/emonone2/badminton/raw/refs/heads/main/downloads/BADMINTON.apk)** · Android 8.0+
+
 **[Play in your browser](https://emonone2.github.io/badminton/?v=golden-lamps)** — open on mobile or desktop without downloading.
 
 **[মোবাইলে সরাসরি খেলো](https://emonone2.github.io/badminton/?v=golden-lamps)** — ডাউনলোড লাগবে না। বন্ধুর সঙ্গে খেলতে Online Multiplayer থেকে রুম তৈরি করে কোড শেয়ার করো। দুজনেই পেজ খোলা রাখো।
