@@ -1,88 +1,11 @@
+import { grass, markCourt, verge } from './surfaces.js'
+import { paths } from './paving.js'
 import { courtNet } from './net.js'
 import { plantTrees } from './trees.js'
 import { groundShade, campusFixtures } from './lighting.js'
 import * as T from 'three'
 import { V, box, group, orb, shape, rod, panel, graphic } from './model.js'
 const PI = Math.PI
-// Ground texture in court coordinates. Dry patches concentrate at the service
-// marks, the grass becomes denser along the edges and under the trees.
-function grass(c, w, h, r) {
-  const data = c.createImageData(w, h),
-    a = data.data
-  const noise = Float32Array.from({ length: 65536 }, () => r() - 0.5)
-  function n(x, y) {
-    const i = Math.floor(x),
-      j = Math.floor(y),
-      u = x - i,
-      v = y - j
-    const k = (i + 256 * j) & 65535
-    return (
-      (1 - v) * ((1 - u) * noise[k] + u * noise[(k + 1) & 65535]) +
-      v * ((1 - u) * noise[(k + 256) & 65535] + u * noise[(k + 257) & 65535])
-    )
-  }
-  for (let j = 0; j < h; j++)
-    for (let i = 0; i < w; i++) {
-      const x = (i / w - 0.5) * 12,
-        z = (j / h - 0.5) * 22
-      const worn = Math.max(0, 1 - Math.abs(x) * 0.27) * Math.max(0, 1 - Math.abs(Math.abs(z) - 3) * 0.21)
-      const dry = Math.min(
-        1,
-        Math.max(
-          0,
-          0.2 +
-            1.2 * worn +
-            0.76 * n(x * 0.9, z * 0.8) +
-            0.5 * n(x * 3, z * 3) +
-            0.33 * n(x * 12, z * 12) +
-            0.25 * r(),
-        ),
-      )
-      let grain = (r() + r() - 1) * 49 + 11 * n(x * 74, z * 74) + 16 * n(x * 15, z * 15)
-      const at = (i + j * w) * 4
-      a[at] = 106 + 103 * dry + grain
-      a[at + 1] = 134 + 39 * dry + grain
-      a[at + 2] = 65 + 56 * dry + grain
-      a[at + 3] = 255
-    }
-  c.putImageData(data, 0, 0)
-  c.save()
-  c.translate(w / 2, h / 2)
-  c.scale(w / 12, h / 22)
-  for (let i = 0; i < 45000; i++) {
-    let x = r() * 12 - 6,
-      z = r() * 22 - 11
-    c.fillStyle = r() > 0.5 ? '#51380d50' : '#fff6b76b'
-    c.fillRect(x, z, 0.011 + r() * 0.019, 0.026 + r() * 0.037)
-  }
-  c.restore()
-  markCourt(c, w, h)
-}
-function markCourt(c, w, h) {
-  c.save()
-  c.translate(w / 2, h / 2)
-  c.scale(w / 12, h / 22)
-  for (const s of [-1, 1]) {
-    c.beginPath()
-    for (const x of [2.59, 3.05]) {
-      c.moveTo(s * x, -6.7)
-      c.lineTo(s * x, 6.7)
-    }
-    for (const z of [1.98, 5.94, 6.7]) {
-      c.moveTo(-3.05, s * z)
-      c.lineTo(3.05, s * z)
-    }
-    c.moveTo(0, s * 1.98)
-    c.lineTo(0, s * 6.7)
-    c.lineWidth = 0.065
-    c.strokeStyle = '#6a46288c'
-    c.stroke()
-    c.lineWidth = 0.044
-    c.strokeStyle = '#ffe379'
-    c.stroke()
-  }
-  c.restore()
-}
 function grille(c, w, h, fill, step) {
   c.fillStyle = fill
   c.fillRect(0, 0, w, h)
@@ -287,10 +210,12 @@ function net(root, flare) {
   for (let s of [-1, 1]) {
     const x = s * 3.16
     rod(root, 0xc52329, V(x, 0, 0), V(x, 1.95, 0), 0.026)
+    // Weighted bases and tension collars at the edge of the net tape.
+    box(root, housing, x, 0.033, 0, 0.22, 0.066, 0.27)
+    for (const y of [0.11, 1.51]) box(root, 0xffdc8b, x, y, 0, 0.067, 0.045, 0.068)
     box(root, housing, x, 1.92, 0, 0.24, 0.24, 0.074)
     for (let i of [-1, 1])
-      for (let j of [-1, 1])
-        orb(root, bulbs, x + 0.069 * i, 1.92 + 0.069 * j, 0.049, 0.035, 0.035, 0.035)
+      for (let j of [-1, 1]) orb(root, bulbs, x + 0.069 * i, 1.92 + 0.069 * j, 0.049, 0.035, 0.035, 0.035)
     flare(lights, x, 1.92, 0.11, 0xff9d10, 1.8, 0.68)
     const lamp = new T.PointLight(0xffad22, 9, 3.9, 1.85)
     lamp.position.set(x - s * 0.09, 1.92, 0.14)
@@ -338,7 +263,14 @@ export function makeCampus(scene, r, lite, flare) {
   })
   const turf = panel(
     root,
-    new T.MeshStandardMaterial({ map: soil, roughness: 1, emissiveMap: tape, emissive: 0xffffdd }),
+    new T.MeshStandardMaterial({
+      map: soil,
+      bumpMap: soil,
+      bumpScale: 0.007,
+      roughness: 1,
+      emissiveMap: tape,
+      emissive: 0xffffdd,
+    }),
     0,
     0,
     0,
@@ -347,30 +279,15 @@ export function makeCampus(scene, r, lite, flare) {
   )
   turf.rotation.x = -PI / 2
   box(root, new T.MeshStandardMaterial({ map: strip }), 0, -0.135, 0, 59, 0.21, 55)
-  const paving = graphic(384, 256, (c, w, h) => {
-    c.fillStyle = '#cfbcad'
-    c.fillRect(0, 0, w, h)
-    for (let i = 0; i < 12500; i++) {
-      c.fillStyle = r() < 0.5 ? '#efe4d923' : '#775e5226'
-      c.fillRect(w * r(), h * r(), 1 + r() * 3, 1 + r() * 2)
-    }
-    const g = c.createLinearGradient(0, 0, w, 0)
-    g.addColorStop(0, '#4c383343')
-    g.addColorStop(0.16, '#92807009')
-    g.addColorStop(1, '#68545014')
-    c.fillStyle = g
-    c.fillRect(0, 0, w, h)
-  })
-  const stone = new T.MeshStandardMaterial({ map: paving })
-  for (const x of [-6.61, 6.61])
-    for (let j = 0; j < 18; j++) box(root, stone, x, 0.004, j * 1.55 - 12, 2.67, 0.086, 1.541)
-  for (let j = 0; j < 13; j++) box(root, 0xc2b5a2, j * 1.55 - 8, 0.007, -10.68, 1.54, 0.086, 2.31)
+  const pathLights = paths(root, r)
+  verge(root, r, lite)
   return {
     root,
     wind: trees.wind,
     illuminate(period, depth) {
-      turf.material.emissiveIntensity = [0.18, 0.41, 0.52][period]
+      turf.material.emissiveIntensity = [0.18, 0.29, 0.37][period]
       windows(period)
+      pathLights(period)
       fixtures(period)
       netLights(period)
       shade(period, depth)

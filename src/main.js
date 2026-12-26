@@ -1,3 +1,4 @@
+import { modeArt, wordmark } from './menu-art.js'
 import { equipment, uniform, rackets, colorSlots } from './equipment.js'
 import { periods, validPeriod, defaultPeriod, cameraZoom, zoomMin, zoomMax } from './environment.js'
 import { loadRigs } from './model.js'
@@ -35,7 +36,7 @@ try {
 } catch {}
 opt.zoom = cameraZoom(opt.zoom)
 opt.kit = equipment(opt.kit)
-const period = () => (validPeriod(opt.period) ? opt.period : defaultPeriod(opt.arena))
+const period = (value = opt.period) => (validPeriod(value) ? value : defaultPeriod())
 const persist = () => {
   try {
     localStorage.setItem('badminton1', JSON.stringify(opt))
@@ -87,7 +88,8 @@ let net = null,
   serverURL = ''
 const onlineName = () => tr('Online Multiplayer', 'অনলাইন মাল্টিপ্লেয়ার')
 let useServer = false
-const direct = location.hostname === 'appassets.androidplatform.net' || location.hostname.endsWith('.github.io')
+const direct =
+  location.hostname === 'appassets.androidplatform.net' || location.hostname.endsWith('.github.io')
 function lobby() {
   const r = net?.room
   const leave = btn('leave', tr('Back to menu', 'মেনুতে ফিরো'), 'secondary')
@@ -122,12 +124,16 @@ function lobby() {
         : '') +
       btn('create', tr('Create room', 'রুম তৈরি করো'), 'primary') +
       '<div class="join"><input id="roomCode" inputmode="numeric" aria-label="Room code" autocomplete="off" maxlength="16" placeholder="' +
-      tr('6-digit code', '৬ সংখ্যার কোড') + '">' +
+      tr('6-digit code', '৬ সংখ্যার কোড') +
+      '">' +
       btn('join', tr('Join', 'যোগ দাও'), 'secondary') +
       '</div>' +
       (direct && !external
-        ? '<details><summary>' + tr('More', 'আরও') + '</summary>' +
-          btn('server', tr('Server / Quick match', 'সার্ভার / দ্রুত ম্যাচ'), 'secondary') + '</details>'
+        ? '<details><summary>' +
+          tr('More', 'আরও') +
+          '</summary>' +
+          btn('server', tr('Server / Quick match', 'সার্ভার / দ্রুত ম্যাচ'), 'secondary') +
+          '</details>'
         : btn('quick', tr('Quick match', 'দ্রুত ম্যাচ'), 'secondary')) +
       leave +
       '</section>'
@@ -140,7 +146,9 @@ function lobby() {
     (r.quick
       ? '<p>' + tr('Finding opponent…', 'প্রতিপক্ষ খুঁজছি…') + '</p>'
       : '<p class="roomcode">' +
-        String(r.code).slice(-6).replace(/[^0-9]/g, '') +
+        String(r.code)
+          .slice(-6)
+          .replace(/[^0-9]/g, '') +
         '</p>' +
         btn('copy', tr('Copy code', 'কোড কপি করো'), 'smallLink')) +
     r.seats
@@ -261,22 +269,31 @@ function action(shot) {
 
 const venues = () => tr(['Dhaka', 'Arena', 'League', 'Hall'], ['ঢাকা', 'অ্যারেনা', 'লিগ', 'হল'])
 function timeOptions() {
-  const labels = tr(['Day', 'Dusk', 'Night'], ['দিন', 'সন্ধ্যা', 'রাত'])
+  const labels = tr(['Dusk', 'Night'], ['সন্ধ্যা', 'রাত'])
   return `<div class="opts periods" role="group" aria-label="${tr('Time of day', 'সময়')}">${periods
     .map(
-      (key, i) =>
-        `<button type="button" data-do="set-period-${i}" aria-pressed="${i === period()}" class="${i === period() ? 'chosen' : ''}">${icon(key)}${labels[i]}</button>`,
+      ({ id, icon: key }, index) =>
+        `<button type="button" data-do="set-period-${id}" aria-pressed="${id === period()}" class="${id === period() ? 'chosen' : ''}">${icon(key)}${labels[index]}</button>`,
     )
     .join('')}</div>`
 }
+
+function modeContent() {
+  return `<div class="mode-copy"><strong>${modes()[opt.mode]}</strong><small>${subtitles()[opt.mode]}</small></div>${modeArt(opt.mode)}`
+}
 function home() {
-  return `<section class="home"><h1>BADMINTON</h1>
-  <div class="tag">${opt.arena === 3 ? tr('Fazlul Huq Hall', 'ফজলুল হক হল') : venues()[opt.arena]}${timeOptions()}</div>
-  <div class="home-tools">${circle('settings', 'settings', tr('Settings', 'সেটিংস'))}${btn('language', tr('বাংলা', 'EN'), 'round')}</div>
+  const venue = opt.arena === 3 ? tr('Fazlul Huq Hall', 'ফজলুল হক হল') : venues()[opt.arena]
+  const play = tr('Play', 'খেলো')
+  return `<section class="home">
+  <header class="mast"><h1 aria-label="BADMINTON">${wordmark}</h1>
+  ${btn('language', tr('বাংলা', 'EN'), 'round')}${circle('settings', 'settings', tr('Settings', 'সেটিংস'))}</header>
+  <div class="venue">${btn('venue', venue, 'place', icon('pin') + venue + icon('right'))}${timeOptions()}</div>
   <div class="shotlist">${shots.map((s, i) => btn('help', moves()[i], '', artButton(s) + moves()[i])).join('')}</div>
-  ${btn('setup', tr('Match setup', 'ম্যাচ সেটআপ'), 'mode', '<strong>' + modes()[opt.mode] + '</strong><small>' + subtitles()[opt.mode] + '</small>' + icon('cup'))}
-  ${nav('mode', opt.mode, 3)}
-  ${btn('online', onlineName(), 'onlineBtn', '<i></i>' + onlineName())}${card()}${btn('play', tr('Play', 'খেলো'), 'primary')}${btn('play-live', tr('Play directly', 'সরাসরি খেলো'), 'smallLink liveLink', tr('Play directly', 'সরাসরি খেলো') + icon('right'))}</section>`
+  <div class="match-mode" data-mode="${opt.mode}">
+  ${btn('setup', tr('Match setup', 'ম্যাচ সেটআপ'), 'mode', modeContent())}
+  ${nav('mode', opt.mode, 3)}</div>
+  ${btn('online', onlineName(), 'onlineBtn', icon('friends') + onlineName() + '<i></i>' + icon('right'))}
+  ${card()}${btn('play', play, 'primary', icon('play') + play)}${btn('play-live', tr('Play directly', 'সরাসরি খেলো'), 'smallLink liveLink', tr('Play directly', 'সরাসরি খেলো') + icon('arrow'))}</section>`
 }
 function choose(key, label, values, modifier = '') {
   return `<div class="setting ${modifier}"><label>${label}</label><div class="opts">${values.map((v, i) => btn('set-' + key + '-' + i, v, i === Number(opt[key]) ? 'chosen' : '')).join('')}</div></div>`
@@ -736,6 +753,7 @@ function newGame(playing = false) {
   }
 }
 function activate(action) {
+  if (action === 'venue') return show('setup')
   if (action === 'locker' || action === 'resetKit') {
     draft = equipment(action === 'locker' ? opt.kit : null)
     show('locker')
@@ -759,7 +777,7 @@ function activate(action) {
     return
   }
   if (action === 'play-live') {
-    location.assign('https://emonone2.github.io/badminton/?v=live')
+    location.assign('https://emonone2.github.io/badminton/?v=1.2')
     return
   }
   if (action === 'online') {
@@ -852,6 +870,22 @@ function activate(action) {
     return
   }
   persist()
+  // Keep the live portrait and focus intact when cycling through matches or lights.
+  if (action.startsWith('set-period-')) {
+    for (const button of ui.querySelectorAll('.periods button')) {
+      const selected = button.dataset.do === action
+      button.classList.toggle('chosen', selected)
+      button.setAttribute('aria-pressed', selected)
+    }
+    return
+  }
+  if (screen === 'home' && action.startsWith('mode-')) {
+    const panel = $('.match-mode')
+    panel.dataset.mode = opt.mode
+    panel.querySelector('.mode').innerHTML = modeContent()
+    panel.querySelectorAll('.dots i').forEach((dot, i) => dot.classList.toggle('on', i === opt.mode))
+    return
+  }
   show(screen)
 }
 ui.addEventListener('click', (e) => {
@@ -1043,7 +1077,7 @@ function frame(ms) {
   view.draw(
     replay ?? game,
     net?.game
-      ? { ...opt, arena: net.room.arena, period: net.room.period ?? defaultPeriod(net.room.arena) }
+      ? { ...opt, arena: net.room.arena, period: period(net.room.period ?? null) }
       : { ...opt, kit: draft ?? opt.kit, period: period() },
     initialTime,
     dt,

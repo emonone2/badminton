@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Group, Vector3 } from 'three'
 import { Rally } from '../src/sport.js'
 import { footfall, plantLeg } from '../src/footwork.js'
-import { cameraZoom, defaultPeriod } from '../src/environment.js'
+import { cameraZoom, defaultPeriod, validPeriod } from '../src/environment.js'
 
 function match(events = []) {
   const g = new Rally({ player: 0, rival: 1, online: true }, (type, side) => events.push([type, side]))
@@ -97,7 +97,8 @@ test('feet alternate contact, the planted ankle is level and the joints remain f
     if (a.lift === 0) assert.ok(Math.abs(foot.y - 0.092) < 0.002)
   }
 })
-test('zoom limits survive invalid persisted values, original venue defaults remain', () => {
+test('zoom limits survive invalid persisted values, all venues start at night', () => {
   assert.deepEqual([50, 119.5, 210, NaN].map(cameraZoom), [80, 120, 160, 100])
-  assert.deepEqual([0, 1, 2, 3].map(defaultPeriod), [2, 2, 2, 0])
+  assert.deepEqual([0, 1, 2, 3].map(defaultPeriod), [2, 2, 2, 2])
+  assert.deepEqual([0, 1, 2, 3].map(validPeriod), [false, true, true, false])
 })

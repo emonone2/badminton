@@ -4,11 +4,11 @@ Play singles in Bangla or English on a Three.js court. Choose a local opponent o
 
 ## Play now
 
-**[Android APK v1.1 ডাউনলোড করুন](https://github.com/emonone2/badminton/raw/refs/heads/main/downloads/BADMINTON.apk)** · Android 8.0+
+**[Android APK v1.2 ডাউনলোড করুন](https://github.com/emonone2/badminton/raw/refs/heads/main/downloads/BADMINTON.apk)** · Android 8.0+
 
-**[Play in your browser](https://emonone2.github.io/badminton/?v=golden-lamps)** — open on mobile or desktop without downloading.
+**[Play in your browser](https://emonone2.github.io/badminton/?v=1.2)** — open on mobile or desktop without downloading.
 
-**[মোবাইলে সরাসরি খেলো](https://emonone2.github.io/badminton/?v=golden-lamps)** — ডাউনলোড লাগবে না। বন্ধুর সঙ্গে খেলতে Online Multiplayer থেকে রুম তৈরি করে কোড শেয়ার করো। দুজনেই পেজ খোলা রাখো।
+**[মোবাইলে সরাসরি খেলো](https://emonone2.github.io/badminton/?v=1.2)** — ডাউনলোড লাগবে না। বন্ধুর সঙ্গে খেলতে Online Multiplayer থেকে রুম তৈরি করে কোড শেয়ার করো। দুজনেই পেজ খোলা রাখো।
 
 [Download the standalone game](https://github.com/emonone2/badminton/raw/refs/heads/main/index.html). Save as `BADMINTON.html` and open in a current browser with WebGL 2 and hardware acceleration. Some phone file viewers show a preview only. A hosted copy works directly in the browser. All solo modes, fonts, models and audio are bundled into the HTML.
 
@@ -16,7 +16,7 @@ Play singles in Bangla or English on a Three.js court. Choose a local opponent o
 - Open the player card and tap **Edit name, racket & kit**. Tap the preview to turn the player around. Choose a name and colors for the racket, jersey, trim and shorts. Use the rainbow swatch for a custom color. Save to keep this setup on the device. In online matches both players see each other's selected name and kit.
 - **Balanced** keeps normal smash timing and reach. **Control** has a 90% power rating and extends reach by 10 cm. **Power** has a 112% rating and reduces reach by 7 cm. The rating changes the target flight time before net clearance is calculated.
 - A winning smash with an initial horizontal speed of at least 19 m/s triggers a 1.85-second slow-motion replay before the next point. A replay never awards another point.
-- Choose **Day**, **Dusk** or **Night** on the home screen or in Match setup. You can switch during a local game from the pause menu. Hall starts in daylight and other venues start at night until you pick a time. On all four courts, the two hooded floodlights switch on at dusk. At night they cast a warm golden glow across the net and two moving shadows behind each player. At the Hall, the four lamps on each net post also light up at night. The yellow net extends to the ground on every court.
+- Choose **Dusk** or **Night** on the home screen or in Match setup. You can switch during a local game from the pause menu. All venues start at night unless you chose dusk. Previous daylight settings fall back to night. On all four courts, the two hooded floodlights switch on at dusk. At night they cast a warm golden glow across the net and two moving shadows behind each player. At the Hall, the four lamps on each net post also light up at night. The yellow net extends to the ground on every court.
 - Zoom from **0.8× to 1.6×** with the buttons at the top of the court, a mouse wheel or a two-finger pinch on open court. Tap the number to reset to 1.0×. Time and zoom are saved in this browser.
 - Local Quick Match ends at seven points. Classic Singles and online matches use best of three games to 21, win by two, capped at 30. Street Tournament has three successive best-of-three matches of increasing difficulty.
 - The red dot marks the server. After the countdown, use a shot to serve. Yellow serves short. Serve direction follows the score. Move into position yourself between rallies.
@@ -82,6 +82,7 @@ Install Playwright Chromium with `npx playwright install chromium`, or set `CHRO
 ## Implementation and assets
 
 - `src/sport.js` handles drag, gravity, reach, net and boundary checks, shot timing, service and scoring. `server/rooms.mjs` runs the same rules at 60 simulation steps per second. The server accepts validated controls and computes all points. `src/protocol.js` and `src/online.js` send poses at about 20 Hz and full updates at important events. Clients interpolate motion and evaluate the server's trajectory between packets.
+- `src/menu-art.js` draws the lobby artwork. `src/surfaces.js` textures the courts and grass. `src/paving.js` adds the concrete paths, curbs and drains.
 - `src/campus.js` builds a 3D hall entrance, rounded towers, awnings, grilles, potted plants, chairs, trees and a worn grass court. The reference photos and video are not part of the build. `src/arena.js` contains the other venues. `src/trees.js` builds branching trunks and wind-driven foliage. High graphics settings use a static depth map for the campus. Lower settings project the canopy onto the ground. `src/lighting.js` sets the sun, sky and floodlights. `src/shadows.js` projects each player's current pose onto the court.
 - `src/footwork.js` computes alternating steps from distance covered and solves hip and knee angles using the model's leg lengths. Jumping and diving suspend running footfalls.
 - `src/assets/` includes custom GLBs with 15 articulated parts. The face mesh is adapted from the [MakeHuman CC0 base mesh](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj), released in September 2020. `src/model.js` applies kit palettes, accessories and procedural joint poses. `src/crowd.js` instances the detailed spectator model and tracks the shuttle. `src/chairs.js` builds courtside seating. `src/celebration.js` times the reactions and solves knee flexion with fixed ankles during the rise and return to the seat. These are stylized models with shared underlying faces and gestures. They do not reproduce individual people or simulate facial muscles.

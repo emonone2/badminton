@@ -21,18 +21,26 @@ try {
   await page.route('https://badminton.test/**', (route) =>
     route.fulfill({ body: html, contentType: 'text/html; charset=utf-8' }),
   )
+  await page.addInitScript(() => {
+    if (!localStorage.badminton1) localStorage.badminton1 = JSON.stringify({ period: 0 })
+  })
   await page.goto('https://badminton.test/')
   const button = (action) => page.locator('[data-do="' + action + '"]')
   const zoom = async (value) =>
     page.waitForFunction((v) => JSON.parse(localStorage.badminton1).zoom === v, value)
   const selected = async (index) =>
     assert.equal(await button('set-period-' + index).getAttribute('aria-pressed'), 'true')
-  await selected(0)
+  await selected(2)
+  assert.equal(await button('set-period-0').count(), 0)
+  await button('mode-next').tap()
+  assert.equal(await page.locator('.match-mode').getAttribute('data-mode'), '1')
+  await button('mode-prev').tap()
   await button('settings').tap()
   assert.ok(await button('set-assist-1').evaluate((b) => b.classList.contains('chosen')))
   await button('set-assist-0').tap()
   await button('done').tap()
   await button('setup').tap()
+  assert.equal(await button('set-period-0').count(), 0)
   assert.ok(await button('set-assist-0').evaluate((b) => b.classList.contains('chosen')))
   await button('close').tap()
   await button('set-period-1').tap()
@@ -65,6 +73,7 @@ try {
   await zoom(140)
   await button('pause').tap()
   await selected(1)
+  assert.equal(await button('set-period-0').count(), 0)
   await button('set-period-2').tap()
   await selected(2)
   await button('zoom-in').tap()
@@ -83,6 +92,7 @@ try {
   assert.ok(await button('zoom-out').isDisabled())
   await page.reload()
   await button('setup').tap()
+  assert.equal(await button('set-period-0').count(), 0)
   assert.ok(await button('set-assist-0').evaluate((b) => b.classList.contains('chosen')))
   await button('set-assist-1').tap()
   await button('close').tap()
@@ -110,7 +120,7 @@ try {
   })
   assert.deepEqual(errors, [])
   console.log(
-    'Day, dusk, night floodlights, pause, touch zoom, stick + shot, keyboard, wheel and reload passed',
+    'Saved day fallback, dusk, night floodlights, pause, touch zoom, stick + shot, keyboard, wheel and reload passed',
   )
 } finally {
   await browser.close()

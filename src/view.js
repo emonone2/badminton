@@ -2,7 +2,7 @@ import { shadows } from './shadows.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { athletes, limit } from './sport.js'
-import { Athlete, group, shape, decal, graphic, V, orb, paint, rod } from './model.js'
+import { Athlete, group, shape, decal, graphic, V, orb, paint } from './model.js'
 import { makeArena } from './arena.js'
 const PI = Math.PI
 let lite = false
@@ -43,18 +43,25 @@ function optimize(avatar) {
 function shuttle(scene) {
   const g = group(scene)
   orb(g, 0xffefe1, 0, 0.043, 0, 0.037, 0.047, 0.037)
-  const white = paint(0xfff8ed, false)
-  for (let i = 0; i < 12; i++) {
-    let a = (i * 2 * PI) / 12
-    rod(
-      g,
-      white,
-      V(Math.cos(a) * 0.024, 0.023, Math.sin(a) * 0.024),
-      V(Math.cos(a) * 0.075, -0.116, Math.sin(a) * 0.075),
-      0.006,
-      0.015,
-    )
+  // All feathers share one tapered mesh and follow the shuttle as a unit.
+  const feathers = new T.InstancedMesh(
+    new T.CylinderGeometry(0.015, 0.006, 1, 10),
+    paint(0xfff8ed, false),
+    12,
+  )
+  const up = V(0, 1, 0)
+  const pose = new T.Object3D()
+  for (let i = 0; i < feathers.count; i++) {
+    const a = (2 * PI * i) / feathers.count
+    const base = V(Math.cos(a) * 0.024, 0.023, Math.sin(a) * 0.024)
+    const tip = V(Math.cos(a) * 0.075, -0.116, Math.sin(a) * 0.075)
+    pose.position.lerpVectors(base, tip, 0.5)
+    pose.scale.y = tip.distanceTo(base)
+    pose.quaternion.setFromUnitVectors(up, tip.sub(base).normalize())
+    pose.updateMatrix()
+    feathers.setMatrixAt(i, pose.matrix)
   }
+  g.add(feathers)
   shape(
     g,
     new T.CylinderGeometry(0.027, 0.07, 0.115, 15, 1, true),
@@ -64,22 +71,21 @@ function shuttle(scene) {
     0,
   )
   shape(g, new T.CylinderGeometry(0.036, 0.035, 0.016), 0x39243b, 0, 0.017, 0)
-  const trail = [],
-    trailGeo = new T.IcosahedronGeometry(1, 0)
-  for (let i = 0; i < 15; i++)
-    trail.push(
-      shape(
-        scene,
-        trailGeo,
-        new T.MeshBasicMaterial({ transparent: true, depthWrite: false }),
-        0,
-        0,
-        0,
-        1,
-        1,
-        1,
-      ),
-    )
+  // One dynamic matrix buffer and a fixed fade replace fifteen transparent draws.
+  const count = 15
+  const trailGeo = new T.IcosahedronGeometry(1, 0)
+  const tint = new T.InstancedBufferAttribute(new Float32Array(count * 4), 4)
+  for (let i = 0; i < count; i++) tint.setXYZW(i, 1, 1, 1, 1 - i / count)
+  trailGeo.setAttribute('color', tint)
+  const trail = new T.InstancedMesh(
+    trailGeo,
+    new T.MeshBasicMaterial({ transparent: true, depthWrite: false, vertexColors: true }),
+    count,
+  )
+  trail.frustumCulled = false
+  trail.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  scene.add(trail)
+  const matrix = new T.Matrix4()
   const target = group(scene)
   for (let [color, r1, r2] of [
     [0x182132, 0.247, 0.486],
@@ -87,7 +93,6 @@ function shuttle(scene) {
   ]) {
     shape(target, new T.RingGeometry(r1, r2, 48), paint(color, false), 0, r1 * 0.03, 0).rotation.x = -PI / 2
   }
-  const up = V(0, 1, 0)
   return (game) => {
     const f = game.flight,
       pos = game.pos
@@ -107,15 +112,19 @@ function shuttle(scene) {
       target.position.set(f.x, 0.015, f.z)
       target.scale.setScalar(0.93 + 0.065 * Math.sin(f.t * 13))
     }
-    trail.forEach((m, i) => {
-      m.visible = !!f && f.t > (i + 1) * 0.007
-      if (!m.visible) return
-      const v = f.at(f.t - (i + 1) * 0.007)
-      m.position.copy(v)
-      m.scale.setScalar(0.05 * (1 - i / 17))
-      m.material.color.setHex(f.kind === 'smash' ? 0xffaf55 : 0xfffdfa)
-      m.material.opacity = (1 - i / 15) * (f.kind === 'smash' ? 0.91 : 0.36)
-    })
+    trail.visible = !!f && f.t > 0.007
+    if (trail.visible) {
+      trail.count = 0
+      for (let i = 0; i < count && (i + 1) * 0.007 < f.t; i++) {
+        const v = f.at(f.t - (i + 1) * 0.007)
+        const size = 0.05 * (1 - i / 17)
+        matrix.makeScale(size, size, size).setPosition(v.x, v.y, v.z)
+        trail.setMatrixAt(trail.count++, matrix)
+      }
+      trail.instanceMatrix.needsUpdate = true
+      trail.material.color.setHex(f.kind === 'smash' ? 0xffaf55 : 0xfffdfa)
+      trail.material.opacity = f.kind === 'smash' ? 0.91 : 0.36
+    }
   }
 }
 function portrait() {
@@ -148,8 +157,8 @@ function portrait() {
     const p = all[id]
     const full = canvas.hasAttribute('data-full')
     const back = canvas.dataset.full === 'back'
-    cam.position.set(0, full ? 1.16 : 1.55, full ? (back ? 4.05 : -4.05) : -2.16)
-    cam.lookAt(0, full ? 0.98 : 1.39, 0)
+    cam.position.set(0, full ? 1.16 : 1.55, full ? (back ? 4.05 : -4.05) : -2.27)
+    cam.lookAt(full ? 0 : 0.045, full ? 0.98 : 1.38, 0)
     p.pose({ kit, x: -0.085, z: 0, side: 1, vx: 0, vz: 0, hitAge: 5, step: 0, jump: 0 }, t, true)
     renderer.render(scene, cam)
     const c = canvas.getContext('2d')
@@ -206,13 +215,13 @@ export class View {
   }
   draw(game, opt, t, dt, menu) {
     const { scene, cam, r } = this
-    const key = [opt.arena, opt.bn, opt.player, opt.period, opt.zoom].join('-')
-    if (lite && menu && key === this.background) {
+    const key = menu ? [opt.arena, opt.bn, opt.player, opt.period, opt.zoom].join('-') : null
+    if ((lite || this.q <= 1) && menu && key === this.background) {
       const canvas = document.querySelector('#portrait')
       if (canvas && !canvas.dataset.loaded) this.portrait(canvas, opt.player, t, opt.kit)
       return
     }
-    this.background = menu ? key : null
+    this.background = key
     if (this.activeArena !== opt.arena || this.period !== opt.period) {
       document.querySelector('#shade').classList.toggle('night', opt.period === 2)
       this.period = opt.period

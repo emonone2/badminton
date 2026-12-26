@@ -33,11 +33,11 @@ export const lighting = [
   },
   {
     sun: 0x93beff,
-    power: 0.82,
+    power: 0.58,
     position: [-11, 22, 9],
     sky: 0x879bff,
     bounce: 0x997ebd,
-    fill: 0.54,
+    fill: 0.69,
     haze: 0x202d5a,
     background: 0x0b1432,
     near: 14,

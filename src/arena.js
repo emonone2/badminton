@@ -1,3 +1,4 @@
+import { scuffs } from './surfaces.js'
 import { courtNet } from './net.js'
 import { lighting, courtLamps } from './lighting.js'
 import { makeCrowd } from './crowd.js'
@@ -10,13 +11,13 @@ function rand(seed = 11) {
 }
 function floorMap(c, w, h) {
   const r = rand()
-  c.fillStyle = '#9c633a'
+  c.fillStyle = '#8b5630'
   c.fillRect(0, 0, w, h)
   for (let y = 0; y < h; y += 26) {
     for (let x = -r() * 380; x < w; x += 380) {
-      const b = Math.floor(r() * 17)
+      const b = Math.floor(r() * 28) - 7
       c.fillStyle = 'rgb(' + (211 + b) + ',' + (164 + b) + ',' + (114 + b) + ')'
-      c.fillRect(x, y, 379.6, 25.6)
+      c.fillRect(x, y, 379, 25)
       c.fillStyle = '#ffecbe55'
       c.fillRect(x, y, 380, 1)
       for (let q = 0; q < 25; q++) {
@@ -45,6 +46,7 @@ function floorMap(c, w, h) {
   c.save()
   c.translate(w / 2, h / 2)
   c.scale(w / 7.55, h / 14.7)
+  scuffs(c, r, false)
   c.strokeStyle = '#fffbe9'
   c.lineWidth = 0.042
   c.beginPath()
@@ -183,7 +185,7 @@ export function makeArena(scene, lite) {
   const ground = graphic(1024, 2048, floorMap)
   const wood = panel(
     court,
-    new T.MeshStandardMaterial({ map: ground, roughness: 0.63 }),
+    new T.MeshStandardMaterial({ map: ground, roughness: 0.53, bumpMap: ground, bumpScale: 0.003 }),
     0,
     0,
     0,
@@ -192,13 +194,15 @@ export function makeArena(scene, lite) {
   )
   wood.rotation.x = -PI / 2
   const outside = graphic(1024, 1024, (c, w, h) => {
-    c.fillStyle = '#29211f'
+    c.fillStyle = '#463e39'
     c.fillRect(0, 0, w, h)
     for (let q = 0; q < 50000; q++) {
-      c.fillStyle = '#91817b19'
+      c.fillStyle = r() < 0.5 ? '#9587784d' : '#211d1d59'
       c.fillRect(r() * w, r() * h, r() * 3, r() * 4)
     }
   })
+  outside.wrapS = outside.wrapT = T.RepeatWrapping
+  outside.repeat.set(5, 5)
   panel(court, new T.MeshLambertMaterial({ map: outside }), 0, -0.017, 0, 45, 42).rotation.x = -PI / 2
   courtNet(court, 6.25)
   for (const s of [-1, 1]) {

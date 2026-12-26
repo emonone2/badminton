@@ -1,5 +1,7 @@
 const glyphs = {
-  day: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+  pin: '<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="2.6"/>',
+  friends:
+    '<circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 6 0 0 1 14 0M16 5a3 3 0 0 1 0 6M17 14q5 1 5 6"/>',
   dusk: '<path d="M7 15a5 5 0 0 1 10 0M2 15h20M5 19h14M12 4v2M4 8l1.5 1.5M20 8l-1.5 1.5"/>',
   night: '<path d="M20.5 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 10.5 11zM17 3v5m-2.5-2.5h5"/>',
   profile: '<circle cx="12" cy="8" r="4"/><path d="M3 21c0-9 18-9 18 0"/>',
@@ -10,6 +12,7 @@ const glyphs = {
       (_, i) => '<path d="M12 2v3" transform="rotate(' + i * 45 + ' 12 12)"/>',
     ).join(''),
   left: '<path d="M14 6l-6 6 6 6"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   right: '<path d="M10 6l6 6-6 6"/>',
   sound: '<path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/>',
   mute: '<path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/>',
