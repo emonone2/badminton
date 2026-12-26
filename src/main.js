@@ -83,12 +83,18 @@ let net = null,
   onlineError = '',
   serverURL = ''
 const onlineName = () => tr('Online Multiplayer', 'অনলাইন মাল্টিপ্লেয়ার')
+let useServer = false
+const direct = location.hostname.endsWith('.github.io')
 function lobby() {
   const r = net?.room
   const leave = btn('leave', tr('Back to menu', 'মেনুতে ফিরো'), 'secondary')
   const headline = '<section class="dialog online"><h2>' + onlineName() + '</h2>'
   if (!net) {
     const errors = {
+      peer: tr(
+        'Could not connect. Check the code, keep both screens open or try another network.',
+        'সংযোগ হয়নি। কোড দেখো, দুজনেই পেজ খোলা রাখো বা অন্য নেটওয়ার্ক চেষ্টা করো।',
+      ),
       full: tr('This room is full.', 'রুম পূর্ণ।'),
       missing: tr('Room not found. Check the code.', 'রুম পাওয়া যায়নি। কোড দেখো।'),
       expired: tr('The room expired. Create another one.', 'রুমের সময় শেষ।'),
@@ -101,7 +107,7 @@ function lobby() {
     }
     const external =
       location.protocol === 'file:' ||
-      location.hostname.endsWith('.github.io') ||
+      (direct && useServer) ||
       location.hostname.endsWith('githack.com') ||
       onlineError === 'hosting' ||
       serverURL
@@ -113,11 +119,21 @@ function lobby() {
       tr('Singles • Best of three', 'সিঙ্গেলস • তিন গেমের সেরা') +
       '</p>' +
       (onlineError ? '<p role="alert">' + (errors[onlineError] || errors.invalid) + '</p>' : '') +
+      (direct && !external
+        ? '<p>' +
+          tr(
+            'Private room via PeerJS • Keep both screens open. Players may see each other’s IP.',
+            'PeerJS প্রাইভেট রুম • দুজনেই পেজ খোলা রাখো। একে অন্যের আইপি দেখতে পারো।',
+          ) +
+          '</p>'
+        : '') +
       (external
         ? '<input id="endpoint" aria-label="Server URL" type="url" placeholder="https://…onrender.com">'
         : '') +
       btn('create', tr('Create room', 'রুম তৈরি করো'), 'primary') +
-      btn('quick', tr('Quick match', 'দ্রুত ম্যাচ'), 'secondary') +
+      (direct && !external
+        ? btn('server', tr('Server / Quick match', 'সার্ভার / দ্রুত ম্যাচ'), 'smallLink')
+        : btn('quick', tr('Quick match', 'দ্রুত ম্যাচ'), 'secondary')) +
       '<div class="join"><input id="roomCode" aria-label="Room code" autocomplete="off" maxlength="16" placeholder="BADMINTON-…">' +
       btn('join', tr('Join', 'যোগ দাও'), 'secondary') +
       '</div>' +
@@ -132,7 +148,7 @@ function lobby() {
     (r.quick
       ? '<p>' + tr('Finding opponent…', 'প্রতিপক্ষ খুঁজছি…') + '</p>'
       : '<p class="roomcode">' +
-        r.code +
+        String(r.code).replace(/[^A-Z0-9-]/g, '') +
         '</p>' +
         btn('copy', tr('Copy code', 'কোড কপি করো'), 'smallLink')) +
     r.seats
@@ -191,6 +207,11 @@ function connect(type) {
     .toUpperCase()
     .replace(/^BADMINTON-/, '')
   serverURL = $('#endpoint')?.value.trim() || ''
+  if (direct && type === 'quick' && !serverURL) {
+    onlineError = 'hosting'
+    show('lobby')
+    return
+  }
   if (type === 'join' && !/^\d{6}$/.test(digits)) {
     onlineError = 'invalid'
     show('lobby')
@@ -203,6 +224,7 @@ function connect(type) {
     id: opt.player,
     arena: opt.arena,
     period: period(),
+    direct: direct && !serverURL && type !== 'quick',
     url: serverURL,
   }
   const ui = {
@@ -643,6 +665,12 @@ function newGame(playing = false) {
   }
 }
 function activate(action) {
+  if (action === 'online') useServer = false
+  if (action === 'server') {
+    useServer = true
+    show('lobby')
+    return
+  }
   if (action.startsWith('zoom-')) {
     changeZoom(action === 'zoom-reset' ? 100 : opt.zoom + (action === 'zoom-in' ? 10 : -10))
     return

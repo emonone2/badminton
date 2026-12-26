@@ -16,6 +16,7 @@
   "dependencies": {
     "@fontsource/baloo-2": "5.2.6",
     "@fontsource/hind-siliguri": "5.2.6",
+    "peerjs": "^1.5.5",
     "three": "0.180.0",
     "ws": "8.23.4"
   },

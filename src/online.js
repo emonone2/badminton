@@ -1,3 +1,4 @@
+import { friendSocket } from './friends.js'
 import { Flight, limit } from './sport.js'
 import { fields } from './protocol.js'
 
@@ -17,7 +18,7 @@ export class Online {
       endpoint = new URL('/play', this.options.url || location.href)
       if (!['http:', 'https:'].includes(endpoint.protocol)) throw Error()
       endpoint.protocol = endpoint.protocol === 'https:' ? 'wss:' : 'ws:'
-      this.socket = new WebSocket(endpoint)
+      this.socket = this.options.direct ? friendSocket(this.options) : new WebSocket(endpoint)
     } catch {
       queueMicrotask(() => this.fail('hosting'))
       return
@@ -59,7 +60,8 @@ export class Online {
       clearTimeout(timeout)
       clearInterval(this.heartbeat)
       if (this.closed) return
-      if (!this.room) return this.fail('hosting')
+      if (this.options.direct && this.options.type === 'create') return this.fail('peer')
+      if (!this.room) return this.fail(this.options.direct ? 'peer' : 'hosting')
       this.lost = true
       this.targets = null
       this.ui.room(this.room)

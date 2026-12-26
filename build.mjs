@@ -2,7 +2,7 @@ import { build } from 'esbuild'
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 const read = (p) => readFileSync(p, 'utf8')
 let fonts = '',
-  licenses = read('node_modules/three/LICENSE')
+  licenses = read('node_modules/three/LICENSE') + '\n' + read('node_modules/peerjs/LICENSE')
 for (const [face, range, weights] of [
   ['baloo-2', 'latin', [600, 800]],
   ['hind-siliguri', 'bengali', [500, 700]],

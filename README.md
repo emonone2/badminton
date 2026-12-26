@@ -26,7 +26,13 @@ Play singles in Bangla or English on a Three.js court. Choose a local opponent o
 | Reset zoom | Tap the zoom value | 0 |
 | Pause or resume | Pause menu | Esc |
 
-## Two-player internet play
+## Play a friend from GitHub Pages
+
+Open [BADMINTON](https://emonone2.github.io/badminton/) on both phones. Select Online Multiplayer. Choose Create room on one phone, enter the six digits on the other, then tap Join. Both players should tap Ready and keep the tab visible. The creator runs the match, so closing their tab ends it.
+
+Private rooms on Pages use PeerJS Cloud for signalling and WebRTC for game data. The peers can see each other's IP address. Only share the code with a trusted friend. Service outages, network restrictions and mobile backgrounding can interrupt the game. Try a different network if pairing fails. Quick match and independent server hosting require a Node service.
+
+## Optional dedicated server
 
 [Set up the web service on Render](https://render.com/deploy?repo=https://github.com/emonone2/badminton). This opens a deployment flow. You need an authorized hosting account. Review the service name and current plan availability, apply the blueprint, and wait for the health check. Use the public **HTTPS URL assigned by the host** on both devices. A sleeping free instance can take time to start.
 
@@ -36,7 +42,7 @@ Play singles in Bangla or English on a Three.js court. Choose a local opponent o
 4. Each player appears on the near side of their own screen. The HUD shows names, score, service, ping and match time. Either player can pause. Both players must resume to continue.
 5. Brief network drops pause play and trigger automatic reconnection. Keep the tab open. A room expires 30 seconds after a detected disconnect, after 10 minutes without input, or on explicit leave. Refreshing the page loses the in-memory seat token.
 
-Static hosting, including GitHub Pages, can serve the single-player build. To use multiplayer from a downloaded file or static copy, enter the trusted Node service's base HTTPS address in the online menu. On an unknown static host this field appears after a failed connection. The simplest option is to open the Node site directly.
+To switch GitHub Pages to a dedicated server, select Server / Quick match. To use multiplayer from a downloaded file or static copy, enter the trusted Node service's base HTTPS address in the online menu. On an unknown static host this field appears after a failed connection. The simplest option is to open the Node site directly.
 
 ## Run locally or self-host
 
