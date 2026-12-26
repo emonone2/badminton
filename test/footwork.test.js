@@ -13,7 +13,7 @@ function match(events = []) {
 const idle = { x: 0, z: 0 }
 const speed = (p) => Math.hypot(p.vx, p.vz)
 
-test('split step, acceleration, direction changes and no drift after release', () => {
+test('split step, acceleration, direction changes and bounded stopping distance', () => {
   const g = match(),
     p = g.players[0],
     q = g.players[1]
@@ -28,12 +28,15 @@ test('split step, acceleration, direction changes and no drift after release', (
   const top = speed(p)
   g.update(1 / 120, { x: 0, z: 1 }, idle)
   assert.ok(p.vz < 0 && speed(p) < top)
-  assert.equal(speed(q), 0)
+  assert.ok(speed(q) > 0)
+  const before = q.x
   for (let n = 0; n < 30; n++) g.update(1 / 120, { x: 0, z: 1 }, idle)
   assert.ok(p.vz > 0 && speed(p) < top)
+  assert.ok(q.x > before && q.x < before + 0.55)
+  assert.equal(speed(q), 0)
   const last = p.z
-  g.update(1 / 60, idle, idle)
-  assert.equal(p.z, last)
+  for (let n = 0; n < 12; n++) g.update(1 / 60, idle, idle)
+  assert.ok(p.z > last && p.z < last + 0.45)
   assert.equal(speed(p), 0)
 })
 

@@ -138,7 +138,7 @@ export class Online {
       }
     }
     this.targets = order(m.players).map((row, i) => {
-      const pose = mirror(Object.fromEntries(fields.map((k, n) => [k, row[n]])))
+      const pose = mirror(Object.fromEntries(fields.map((k, n) => [k, row[n] ?? 0])))
       pose.vx *= sign
       pose.vz *= sign
       const p = g.players[i]

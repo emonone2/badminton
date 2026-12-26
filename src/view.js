@@ -181,8 +181,9 @@ export class View {
     if (!context) throw new Error('WebGL 2 is required')
     this.r = new T.WebGLRenderer({ canvas, context, alpha: false })
     document.querySelector('#stage').appendChild(this.r.domElement)
-    this.arena = makeArena(scene, lite)
+    this.arena = null
     this.models = []
+    this.reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
     this.shade = shadows(scene)
     this.bird = shuttle(scene)
     this.r.shadowMap.type = T.PCFSoftShadowMap
@@ -201,6 +202,7 @@ export class View {
     this.r.shadowMap.needsUpdate = true
     let w = innerWidth,
       h = innerHeight
+    this.scale = Math.min(w / 360, h / 640)
     this.cam.aspect = w / h
     this.r.setPixelRatio(
       Math.min(
@@ -212,6 +214,16 @@ export class View {
     )
     this.r.setSize(w, h, false)
     this.cam.updateProjectionMatrix()
+  }
+  courtPoint(x, y) {
+    const ray = new T.Raycaster()
+    ray.setFromCamera({ x: (2 * x) / innerWidth - 1, y: 1 - (2 * y) / innerHeight }, this.cam)
+    const hit = ray.ray.intersectPlane(new T.Plane(V(0, 1, 0), 0), V())
+    return hit && { x: hit.x, depth: -hit.z }
+  }
+  projectTarget(aim) {
+    const point = V(aim.x, 0.04, -aim.depth).project(this.cam)
+    return { x: (point.x * innerWidth) / (2 * this.scale), y: (-point.y * innerHeight) / (2 * this.scale) }
   }
   draw(game, opt, t, dt, menu) {
     const { scene, cam, r } = this
@@ -228,6 +240,7 @@ export class View {
       this.activeArena = opt.arena
       r.shadowMap.needsUpdate = true
     }
+    if (!this.arena) this.arena = makeArena(scene, lite)
     this.arena.set(opt.arena, opt.bn, opt.period, r.shadowMap.enabled)
     this.arena.update(t, game, opt.arena)
     const poseTime = game.replaying ? game.flight.t : t
@@ -259,6 +272,20 @@ export class View {
     cam.position.set(this.focus, 8.26 + this.follow * 0.47, 16.43 + this.follow - this.smashZoom * 0.51)
     // Reframe toward the near baseline at high zoom, particularly on narrow screens.
     cam.lookAt(this.focus * (0.23 + 0.34 * close), 0.038 - this.look, close * (1.12 + 0.38 * this.follow))
+    if (!menu && game.phase === 'count' && !this.reduceMotion.matches) {
+      // Start beside the net, sweep above the court and ease into the
+      // normal playable angle before the service cue. No extra timer.
+      const u = limit((game.timer - 0.33) / 2.67, 0, 1)
+      const sweep = u * u * (3 - 2 * u)
+      cam.position.x -= sweep * 6.65
+      cam.position.z -= sweep * 7.48
+      cam.position.y -= sweep * 4.55
+      cam.lookAt(
+        this.focus * (0.23 + 0.34 * close) * (1 - sweep),
+        0.038 - this.look + sweep * 1.03,
+        close * (1.12 + 0.38 * this.follow) * (1 - sweep),
+      )
+    }
     cam.updateProjectionMatrix()
     r.render(scene, cam)
     const canvas = document.querySelector('#portrait')

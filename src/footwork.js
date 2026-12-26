@@ -10,8 +10,7 @@ export function footfall(step, index, speed) {
   const length = strideLength(speed) * stance
   const recovery = limit((phase - stance) / (1 - stance), 0, 1)
   const lift = Math.sin(Math.PI * recovery)
-  const travel =
-    phase < stance ? 1 - (2 * phase) / stance : 2 * recovery * recovery * (3 - 2 * recovery) - 1
+  const travel = phase < stance ? 1 - (2 * phase) / stance : 2 * recovery * recovery * (3 - 2 * recovery) - 1
   return { travel: travel * length, lift }
 }
 
@@ -28,14 +27,14 @@ const thigh = new Vector3(),
 export function plantLeg(hips, { leg, knee, shoe }, index, p, speed) {
   const side = index ? 1 : -1
   const { travel, lift } = footfall(p.step, index, speed)
-  const stride = limit(speed / 2.6, 0, 1)
+  const stride = limit(speed / 1.18, 0, 1)
   const across = (p.side * p.vx) / Math.max(speed, 0.01)
   const forward = (p.side * p.vz) / Math.max(speed, 0.01)
   const step = travel * stride
   // A fast recovery folds the heel behind the hip. Shorten the lateral
   // stride on crossovers to keep the ankles from passing through each other.
-  const height = lift * stride * (0.073 + 0.125 * stride)
-  const width = 0.183 + Math.abs(across) * 0.052
+  const height = lift * stride * (0.071 + 0.135 * limit(speed / 5.6, 0, 1))
+  const width = 0.183 + Math.abs(across) * 0.052 + Math.abs(p.tiltX || 0) * 0.04
   const lateral = Math.max(0.074, width + side * across * step * 0.72)
   const heel = -forward * lift * 0.12 * stride
   goal.set(side * lateral, 0.092 + height - hips.position.y, -0.033 + forward * step + heel)

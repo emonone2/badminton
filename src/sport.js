@@ -1,3 +1,4 @@
+import { targetFor, aimedTime } from './aim.js'
 import { equipment, rackets } from './equipment.js'
 import { Replay, strongSmash, pointDelay, replayDuration } from './replay.js'
 // x is across the net, z points at the home player, distances in metres.
@@ -120,6 +121,9 @@ function player(side, id) {
     vz: 0,
     jump: 0,
     air: 0,
+    impact: 0,
+    tiltX: 0,
+    tiltZ: 0,
     step: 0,
     rest: 0,
     hitAge: 10,
@@ -170,7 +174,7 @@ export class Rally {
     let p = this.players[this.receiver]
     this.pos = { x: p.x - 0.23 * p.side, y: 1.06, z: p.z - 0.32 * p.side }
   }
-  action(shot, i = 0) {
+  action(shot, i = 0, aim = null) {
     if (i !== 0 && (!this.online || i !== 1)) return
     if (this.phase !== 'play' && this.phase !== 'serve') return
     const p = this.players[i]
@@ -180,7 +184,7 @@ export class Rally {
     }
     if (this.receiver !== i) return
     if (this.phase === 'serve') {
-      this.strike(i, shot)
+      this.strike(i, shot, targetFor(aim, this.score.points[i]))
       return
     }
     if (shot === 'dive') {
@@ -189,13 +193,13 @@ export class Rally {
       p.rest = 3.4
       this.emit('dive')
     }
-    this.request = { shot, life: shot === 'dive' ? 0.71 : 1.1 }
+    this.request = { shot, aim: targetFor(aim), life: shot === 'dive' ? 0.71 : 1.1 }
   }
   jump(p) {
     p.air = jumpDuration
     this.emit('jump')
   }
-  strike(i, shot) {
+  strike(i, shot, target = this.request?.aim) {
     let p = this.players[i],
       op = this.players[1 - i],
       s = p.side,
@@ -249,6 +253,12 @@ export class Rally {
       }
       if (!bot && h < 0.45 && shot !== 'dive') x += sign * (1.45 - a.control * 0.009)
     }
+    if (target && !bot) {
+      x = s * target.x
+      z = target.depth
+      const range = Math.hypot(x - this.pos.x, -s * z - this.pos.z)
+      duration = aimedTime(shot, range, duration)
+    }
     p.hitAge = 0
     p.shot = shot
     p.lean = (this.pos.x - p.x) * s < -0.18 ? -1 : 1
@@ -260,7 +270,6 @@ export class Rally {
     this.phase = 'play'
     this.hits++
     this.request = null
-    if (this.assist?.started) p.vx = p.vz = 0
     this.flight = new Flight(this.pos, x, -s * z, duration, shot, netFault)
     this.receiver = 1 - i
     this.assist = this.planRun()
@@ -285,6 +294,7 @@ export class Rally {
     this.outcome = this.score.award(winner)
     this.players.forEach((p, i) => {
       p.mood = i === winner ? 1 : -1
+      p.tiltX = p.tiltZ = 0
       p.wind = 0
       p.vx = p.vz = 0
     })
@@ -316,7 +326,6 @@ export class Rally {
     // Only genuine input affects shot direction. A manual override lasts
     // until the opponent returns the shuttle again.
     if (axis.x || axis.z || p.air || p.dive) {
-      if (target.started) p.vx = p.vz = 0
       this.assist = null
       return false
     }
@@ -337,36 +346,36 @@ export class Rally {
     const len = Math.max(1, Math.hypot(dx, dz))
     dx /= len
     dz /= len
-    const human = this.online || p.side === 1
-    if (!human) {
-      const follow = 1 - Math.exp(-dt * 15)
-      p.vx = mix(p.vx, dx * speed, follow)
-      p.vz = mix(p.vz, dz * speed, follow)
-    } else if (!dx && !dz) {
-      // The instant stop also applies on a jump or dive.
-      p.vx = p.vz = 0
-    } else {
-      // A short split step starts the run. Shuffling and backpedalling are
-      // slower than a forward drive. Limit the acceleration of the whole vector.
-      const back = Math.max(0, dz * p.side)
-      const top = speed * (1 - 0.08 * dx * dx - 0.14 * back * back)
-      const x = dx * top,
-        z = dz * top
-      const airborne = p.air > 0 && p.air < 0.54
-      const braking = p.vx * (x - p.vx) + p.vz * (z - p.vz) < 0
-      const push = airborne ? (p.air > 0.4 ? 9 : 3.5) : braking ? 29 : 21
-      const start = !p.vx && !p.vz && !airborne ? 1.45 : 0
-      const delta = Math.hypot(x - p.vx, z - p.vz)
-      const k = delta === 0 ? 1 : Math.min(1, (start + push * dt) / delta)
-      p.vx = mix(p.vx, x, k)
-      p.vz = mix(p.vz, z, k)
-    }
+    // Drive off the planted leg, brake into a turn and carry momentum
+    // through flight. Only the takeoff step can change jump direction.
+    const oldVX = p.vx,
+      oldVZ = p.vz
+    const back = Math.max(0, dz * p.side)
+    const top = speed * (1 - 0.08 * dx * dx - 0.14 * back * back)
+    const x = dx * top,
+      z = dz * top
+    const delta = Math.hypot(x - oldVX, z - oldVZ)
+    const braking = oldVX * (x - oldVX) + oldVZ * (z - oldVZ) < 0
+    const airborne = p.air > 0
+    const planting = !dx && !dz
+    const push = airborne ? 0 : p.dive ? 15 : planting ? 36 : braking ? 30 : 21
+    const split = !oldVX && !oldVZ && !airborne && !p.dive ? Math.min(1.35, top * 0.26) : 0
+    const k = delta === 0 ? 1 : Math.min(1, (split + push * dt) / delta)
+    p.vx = k === 1 ? x : mix(oldVX, x, k)
+    p.vz = k === 1 ? z : mix(oldVZ, z, k)
+    // The pelvis leans into acceleration and shifts back over the foot
+    // on braking. Use body space so the guest sees the same weight shift.
+    const response = 1 - Math.exp(-dt * 13)
+    const lean = (prev, change) =>
+      mix(prev, limit((change * p.side) / (Math.max(dt, 0.00001) * 26), -1, 1), response)
+    p.tiltX = lean(p.tiltX, p.vx - oldVX)
+    p.tiltZ = lean(p.tiltZ, p.vz - oldVZ)
     const oldX = p.x,
       oldZ = p.z
     p.x = limit(p.x + p.vx * dt, -3.03, 3.03)
     p.z = p.side * limit(p.z * p.side + p.vz * p.side * dt, 0.38, 6.86)
-    if (p.x === oldX) p.vx = 0
-    if (p.z === oldZ) p.vz = 0
+    if (p.x * Math.sign(p.vx) >= 3.03) p.vx = 0
+    if (p.z * p.side <= 0.38 || p.z * p.side >= 6.86) p.vz = 0
     // Measure actual ground travel. Holding the stick against the boundary
     // cannot keep triggering steps, and a jump never plays running sounds.
     const travel = Math.hypot(p.x - oldX, p.z - oldZ)
@@ -384,10 +393,14 @@ export class Rally {
       p.hitAge += dt
       p.rest = Math.max(0, p.rest - dt)
       p.dive = Math.max(0, p.dive - dt)
+      p.impact = Math.max(0, p.impact - dt)
       if (p.air > 0) {
         p.air = Math.max(0, p.air - dt)
         p.jump = 0.5 * 9.81 * p.air * (jumpDuration - p.air)
-        if (!p.air) this.emit('land')
+        if (!p.air) {
+          p.impact = 0.18
+          this.emit('land')
+        }
       }
     }
     if (this.phase === 'end') return

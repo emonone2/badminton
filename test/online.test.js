@@ -107,7 +107,7 @@ test('quick queue pairs two people, rejects forged scores, stops on release, pau
   const f = await a.wait('frame')
   assert.equal(f.players[1][0], stop.players[1][0])
   const hit = back.wait('frame', (m) => m.match?.phase === 'play')
-  a.send({ type: 'action', shot: 'drop' })
+  a.send({ type: 'action', shot: 'drop', aim: { x: -2.1, depth: 2.85 } })
   const wire = await hit
   assert.equal(wire.events[0][0], 'hit')
   const guest = Object.assign(Object.create(Online.prototype), {
@@ -117,7 +117,8 @@ test('quick queue pairs two people, rejects forged scores, stops on release, pau
   guest.receive(wire)
   assert.equal(guest.game.receiver, 0)
   assert.equal(guest.game.players[0].x, -stop.players[1][0])
-  assert.ok(guest.game.flight.z > 0)
+  assert.equal(guest.game.flight.z, 2.85)
+  assert.equal(guest.game.flight.x, 2.1)
   assert.ok(guest.game.pos.z < 0)
   const point = await back.wait('frame', (m) => m.match?.phase === 'point')
   assert.deepEqual(point.players[1].slice(0, 2), stop.players[1].slice(0, 2))

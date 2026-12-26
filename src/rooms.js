@@ -202,7 +202,7 @@ export function runRooms(wss, newCode, newToken) {
         seat.moved = room.activity = now
       } else if (m.type === 'action' && actions.includes(m.shot) && now - (seat.lastAction || 0) >= 50) {
         seat.lastAction = room.activity = now
-        room.game.action(m.shot, index)
+        room.game.action(m.shot, index, m.aim)
       }
     })
   })

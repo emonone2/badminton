@@ -1,3 +1,5 @@
+import { deflateRawSync } from 'node:zlib'
+import { wordmark } from './src/menu-art.js'
 import { build } from 'esbuild'
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 const read = (p) => readFileSync(p, 'utf8')
@@ -10,9 +12,9 @@ for (const [face, range, weights] of [
   const path = 'node_modules/@fontsource/' + face
   licenses += '\n' + read(path + '/LICENSE')
   for (const weight of weights) {
-    const src = readFileSync(
-      path + '/files/' + face + '-' + range + '-' + weight + '-normal.woff2',
-    ).toString('base64')
+    const src = readFileSync(path + '/files/' + face + '-' + range + '-' + weight + '-normal.woff2').toString(
+      'base64',
+    )
     fonts +=
       '@font-face{font-family:Game;src:url(data:font/woff2;base64,' +
       src +
@@ -23,7 +25,18 @@ for (const [face, range, weights] of [
 }
 const js = await build({
   entryPoints: ['src/main.js'],
-  loader: { '.mp3': 'binary', '.glb': 'binary' },
+  loader: { '.mp3': 'binary' },
+  plugins: [
+    {
+      name: 'compress-rigs',
+      setup(builder) {
+        builder.onLoad({ filter: /\.glb$/ }, ({ path }) => ({
+          contents: deflateRawSync(readFileSync(path), { level: 9 }),
+          loader: 'binary',
+        }))
+      },
+    },
+  ],
   bundle: true,
   minify: true,
   write: false,
@@ -32,7 +45,16 @@ const js = await build({
 })
 const html =
   read('src/index.html')
-    .replace('/*styles*/', () => fonts + read('src/style.css'))
+    .replace('/*styles*/', () => read('src/style.css') + fonts)
+    .replace('<!--brand-->', () => read('src/brand.svg').replace('<svg ', '<svg class="launch-icon" '))
+    .replace('<!--title-->', () => wordmark.replace('<svg ', '<svg class="launch-title" '))
+    .replace('<!--trails-->', () =>
+      Array.from(
+        { length: 14 },
+        (_, i) =>
+          '<i style="--offset:' + (i - 6.5) * 5.7 + 'vmin;--delay:' + -((i * 19) % 15) / 15 + 's"></i>',
+      ).join(''),
+    )
     .replace('/*game*/', () => js.outputFiles[0].text.replaceAll('</script', '<\\/script')) +
   '\n<!--\n' +
   licenses.replaceAll('--', '—') +

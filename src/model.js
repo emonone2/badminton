@@ -1,5 +1,6 @@
 import { uniform, rackets } from './equipment.js'
 import { plantLeg } from './footwork.js'
+import { inflateSync } from 'three/addons/libs/fflate.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import athleteModel from './assets/athlete.glb'
 import spectatorModel from './assets/spectator.glb'
@@ -111,10 +112,8 @@ export async function loadRigs() {
   const loader = new GLTFLoader()
   rigs = await Promise.all(
     [athleteModel, spectatorModel].map(async (file) => {
-      const gltf = await loader.parseAsync(
-        file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
-        '',
-      )
+      const bytes = inflateSync(file)
+      const gltf = await loader.parseAsync(bytes.buffer, '')
       return gltf.scene
     }),
   )
@@ -190,8 +189,7 @@ export class Athlete {
         1,
         1.22,
       )
-    if (a.number === 11)
-      orb(this.head, a.hair, 0.016, 0.119, -0.021, 0.084, 0.058, 0.088).rotation.z = -0.32
+    if (a.number === 11) orb(this.head, a.hair, 0.016, 0.119, -0.021, 0.084, 0.058, 0.088).rotation.z = -0.32
     this.bat = group(this.arms[1].hand)
     this.setRacket = racket(this.bat)
     this.ink = graphic(256, 256, () => {})
@@ -240,7 +238,12 @@ export class Athlete {
       swing = Math.cos(p.step - 0.6),
       up = p.jump
     const landing = p.air > 0 && p.air < 0.14 ? 0.039 * Math.sin((PI * p.air) / 0.14) : 0
-    const bob = -landing + 0.012 * Math.sin(3 * t) + run * (0.03 * Math.sin(2 * p.step - 2.62) - 0.052)
+    const cushion = p.impact ? 0.071 * Math.sin((PI * p.impact) / 0.18) : 0
+    const shift = p.tiltX || 0,
+      drive = p.tiltZ || 0
+    const load = 0.035 * Math.hypot(shift, drive)
+    const bob =
+      -cushion - load - landing + 0.012 * Math.sin(3 * t) + run * (0.03 * Math.sin(2 * p.step - 2.62) - 0.052)
     const dive = p.dive ? Math.sin((PI * p.dive) / 0.75) : 0,
       win = p.mood > 0,
       lose = p.mood < 0
@@ -252,15 +255,18 @@ export class Athlete {
     root.rotation.y = s < 0 ? PI : 0
     hips.position.y = 0.893 + bob + up + celebrate - dive * 0.52 - (lose ? 0.06 : 0)
     hips.rotation.x = -dive * 1.06
-    hips.rotation.z = -(p.vx * s) * 0.021
+    hips.rotation.z = -(p.vx * s) * 0.018 - shift * 0.104
     hips.rotation.y = run * (0.11 * swing - 0.048 * p.vx * s) * (1 - hit)
     body.rotation.x =
       (preview ? 0.018 : -0.118) +
-      p.vz * s * 0.027 -
+      p.vz * s * 0.022 +
+      drive * 0.16 -
+      cushion * 1.17 -
       run * 0.055 +
       (high ? 0.23 : -0.42) * hit -
       (lose ? 0.35 : 0)
     const turn = limit(p.vx * s * 0.07, -0.42, 0.42)
+    body.rotation.z = -shift * 0.064
     body.rotation.y =
       -turn -
       hips.rotation.y +

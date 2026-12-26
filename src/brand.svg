@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Badminton">
+  <defs>
+    <linearGradient id="midnight" x2=".9" y2="1">
+      <stop stop-color="#005d8f"/><stop offset=".48" stop-color="#07265c"/><stop offset="1" stop-color="#060e31"/>
+    </linearGradient>
+    <radialGradient id="light" cx=".75" cy=".24" r=".8">
+      <stop stop-color="#46f8eb"/><stop offset=".33" stop-color="#019fe7" stop-opacity=".8"/><stop offset="1" stop-color="#123973" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ice" x1="0" y1=".2" x2=".6" y2=".9">
+      <stop stop-color="#fff"/><stop offset=".55" stop-color="#f4fffe"/><stop offset="1" stop-color="#71dcff"/>
+    </linearGradient>
+    <linearGradient id="gold" x1=".2" y1="0" x2=".8" y2="1">
+      <stop stop-color="#fffde2"/><stop offset=".24" stop-color="#ffec84"/><stop offset=".65" stop-color="#ffbc24"/><stop offset="1" stop-color="#ff6b0a"/>
+    </linearGradient>
+    <linearGradient id="stream" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#3154ff" stop-opacity="0"/><stop offset=".58" stop-color="#23dcff"/><stop offset="1" stop-color="#e0ffff"/>
+    </linearGradient>
+  </defs>
+  <g id="backdrop">
+    <path fill="url(#midnight)" d="M0 0H256V256H0Z"/>
+    <path fill="url(#light)" d="M0 0H256V256H0Z"/>
+    <path fill="#00e6ee" opacity=".22" d="M0 125 170 0H98L0 97ZM41 256 256 91V62L32 256Z"/>
+    <path fill="#69eaff" opacity=".32" d="M0 141 132 40 0 148ZM114 256 256 118 256 132ZM181 38 225 0H220Z"/>
+    <path fill="#1e64cf" opacity=".35" d="M0 183 256 8V30L0 232Z"/>
+  </g>
+  <g id="symbol">
+    <g id="wake" fill="url(#stream)">
+      <path d="M9 185Q54 136 123 105L107 128Q52 155 9 185Z"/>
+      <path d="M76 251Q126 205 164 129L179 126Q154 205 76 251Z"/>
+      <path d="M19 232 120 153 112 171Z"/>
+    </g>
+    <g id="cork" stroke-linejoin="round">
+      <path d="M146 78Q166 48 185 54Q207 57 210 80Q213 100 180 119L159 135 150 163 97 215Q76 212 79 187Q54 190 59 167Q38 169 38 146L95 104 127 97Z" fill="#071940" stroke="#071940" stroke-width="10"/>
+      <path fill="url(#ice)" d="M137 95 88 109 35 143Q34 162 54 160L103 132ZM148 106 105 136 59 163Q54 183 76 181L118 149ZM159 118 125 151 81 187Q78 208 96 209L145 158Z"/>
+      <path fill="#52b3ec" d="M37 153Q47 161 65 148L101 130 54 160Q39 162 37 153M63 176Q75 179 85 169L114 149 76 181Q64 182 63 176M86 203 139 159 96 209Q90 209 86 203Z"/>
+      <path fill="#0c3358" d="M79 104 98 126 119 146 150 167 143 174 112 154 90 133 70 110Z"/>
+      <path fill="url(#gold)" d="M80 107 98 128 119 148 148 166 143 171 114 153 94 133 74 111Z"/>
+      <path fill="#defeff" d="M125 96 139 86 170 117 158 131Q137 119 125 96Z"/>
+      <path fill="#0a3058" d="M128 90 136 84 173 119 166 127Q142 117 128 90Z"/>
+      <path fill="url(#gold)" d="M141 82Q158 56 174 53A28 28 0 0 1 206 88Q201 101 178 114Q155 105 141 82Z"/>
+      <path fill="#fff" opacity=".8" d="M152 78Q168 50 191 61Q172 57 156 83Z"/>
+      <path fill="#ffae20" d="M131 93Q145 116 164 124L159 128Q139 118 126 97Z"/>
+    </g>
+    <path fill="#ffcf46" d="M29 217 59 189 68 190ZM105 216 129 189 124 204ZM48 118 80 95 70 109Z"/>
+    <path fill="white" d="M118 38Q119 61 136 63Q119 65 118 85Q116 66 99 63Q116 61 118 38M201 125Q203 139 214 140Q203 142 201 155Q200 142 189 140Q201 138 201 125Z"/>
+  </g>
+</svg>

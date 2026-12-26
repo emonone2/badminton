@@ -160,9 +160,6 @@ function glowMap(c, w, h) {
 }
 const warm = [0xffaf24, 0xffb628, 0xffaa16]
 export function makeArena(scene, lite) {
-  const r = rand(),
-    world = group(scene),
-    court = group(world)
   const halo = graphic(256, 256, glowMap)
   function flare(p, x, y, z, color, w, opacity = 1) {
     let light = new T.Sprite(
@@ -182,36 +179,6 @@ export function makeArena(scene, lite) {
     p.add(light)
     return light
   }
-  const ground = graphic(1024, 2048, floorMap)
-  const wood = panel(
-    court,
-    new T.MeshStandardMaterial({ map: ground, roughness: 0.53, bumpMap: ground, bumpScale: 0.003 }),
-    0,
-    0,
-    0,
-    7.55,
-    14.7,
-  )
-  wood.rotation.x = -PI / 2
-  const outside = graphic(1024, 1024, (c, w, h) => {
-    c.fillStyle = '#463e39'
-    c.fillRect(0, 0, w, h)
-    for (let q = 0; q < 50000; q++) {
-      c.fillStyle = r() < 0.5 ? '#9587784d' : '#211d1d59'
-      c.fillRect(r() * w, r() * h, r() * 3, r() * 4)
-    }
-  })
-  outside.wrapS = outside.wrapT = T.RepeatWrapping
-  outside.repeat.set(5, 5)
-  panel(court, new T.MeshLambertMaterial({ map: outside }), 0, -0.017, 0, 45, 42).rotation.x = -PI / 2
-  courtNet(court, 6.25)
-  for (const s of [-1, 1]) {
-    const x = s * 3.13
-    box(court, 0x483023, x, 0.8, 0, 0.046, 1.6, 0.048)
-    box(court, 0xfab751, x, 1.57, 0, 0.065, 0.08, 0.065)
-    box(court, 0x3f302a, x, 0.022, 0, 0.21, 0.045, 0.21)
-    rod(court, 0x816952, V(x, 1.56, 0), V(x + s * 0.72, 0.01, 0), 0.009)
-  }
   const poles = group(scene)
   const setLamps = courtLamps(poles)
   batch(poles)
@@ -222,142 +189,6 @@ export function makeArena(scene, lite) {
   sun.position.set(2, 6, -5)
   const sky = new T.HemisphereLight(0xfff2df, 0xffbf94, 1.15)
   scene.add(sky, sun)
-  const walls = group(world),
-    seats = group(world)
-  const map = graphic(1590, 1024, facade)
-  const sign = new T.MeshLambertMaterial({ map })
-  for (let i = 0; i < 3; i++) {
-    let w = group(walls)
-    if (i) {
-      w.position.set(i === 1 ? 8.6 : -8.6, 0, 0)
-      w.rotation.y = i === 1 ? -PI / 2 : PI / 2
-    } else w.position.z = -10.4
-    panel(w, sign, 0, 6.8, 0, 21.5, 13.6)
-    for (let n = 0; n < 4; n++) {
-      box(w, 0x332c32, 0, 5.35 + n * 2.55, 0.24, 21.5, 0.25, 0.82)
-      box(w, 0x4a3e38, 0, 4, 0.28, 21.5, 0.16, 1.1)
-    }
-    for (let j = -4; j <= 4; j++) box(w, 0x3f3431, j * 2.35, 2, 0.18, 0.12, 4, 0.35)
-  }
-  for (let j = 0; j < 7; j++) {
-    const z = -8.7 - j * 0.94
-    box(seats, 0x242637, 0, 0.35 * j, z, 19, 0.66, 1.03)
-    for (let i = -13; i <= 13; i++) {
-      const x = i * 0.66
-      box(seats, j % 2 ? 0x773830 : 0x1c3850, x, 0.49 + j * 0.35, z, 0.51, 0.51, 0.46)
-      box(seats, j % 2 ? 0x99463a : 0x215781, x, 0.784 + j * 0.35, z - 0.19, 0.51, 0.54, 0.08)
-    }
-  }
-  box(seats, 0x1f2c43, 0, 7, -15.51, 34, 11, 0.65)
-  const stadiumLights = new T.MeshBasicMaterial()
-  for (let i = -8; i <= 8; i++) {
-    let x = i * 1.48
-    box(seats, 0x627595, x, 6.53, -15, 0.084, 8, 0.37)
-    box(seats, 0x33435e, x, 7.27, -9, 0.15, 0.28, 12)
-    if (i % 2 === 0) {
-      box(seats, 0x222130, x, 6.19, -12.5, 1.28, 0.68, 0.42)
-      for (let j = 0; j < 5; j++)
-        box(seats, stadiumLights, x + (j - 2) * 0.239, 6.19, -12.25, 0.17, 0.45, 0.078)
-      flare(seats, x, 6.17, -12.05, 0xffac29, 4.45, 0.9)
-    }
-  }
-  for (let j = 0; j < 3; j++) box(seats, 0x98b2cc, 0, 4.02 + j * 0.18, -15, 32, 0.079, 0.1)
-  for (let s of [-1, 1]) {
-    box(seats, 0x17293e, s * 9.14, 4, 0, 0.3, 9, 30)
-    for (let i = 0; i < 12; i++) {
-      box(seats, 0x3d6185, s * 8.89, 3.55, i * 2 - 13, 0.25, 7, 0.08)
-      box(seats, stadiumLights, s * 8.66, 5.35, i * 2 - 13, 0.1, 0.062, 1.81)
-    }
-  }
-  let label = panel(world, new T.MeshBasicMaterial(), 0, 3.51, -8.61, 6.22, 1.09)
-  for (const s of [-1, 1]) box(world, 0x87583a, s * 3.08, 2, -8.69, 0.056, 4.03, 0.055)
-  // Two tea stands at the street corners, lit behind the spectators.
-  const stands = group(walls),
-    stall = graphic(512, 256, (c, w, h) => {
-      const g = c.createRadialGradient(265, 30, 0, 265, 30, 230)
-      g.addColorStop(0, '#ffe9a7')
-      g.addColorStop(1, '#663c2b')
-      c.fillStyle = g
-      c.fillRect(0, 0, w, h)
-      for (let j = 1; j <= 3; j++) {
-        c.fillStyle = '#3c2c26'
-        c.fillRect(0, j * 84, w, 9)
-        for (let k = 0; k < 20; k++) {
-          c.fillStyle = ['#91422b', '#49625b', '#773136', '#bf8446'][k % 4]
-          c.fillRect(k * 26, j * 84 - 36, 19, 36)
-          c.fillRect(k * 26 + 5, j * 84 - 42, 10, 8)
-          c.fillStyle = '#ffe4a281'
-          c.fillRect(k * 26 + 3, j * 84 - 29, 5, 20)
-        }
-      }
-    })
-  for (let s of [-1, 1]) {
-    const kiosk = group(stands, s * 6.78, 0, -5.52)
-    kiosk.rotation.y = -s * 0.74
-    box(kiosk, 0x81432a, 0, 0.5, 0, 3.25, 1, 1.46)
-    panel(kiosk, new T.MeshBasicMaterial({ map: stall }), 0, 1.77, -0.62, 3.18, 1.64)
-    for (let i = 0; i < 9; i++) {
-      box(kiosk, i % 2 ? 0xb95027 : 0xe59e53, (i - 4) * 0.4, 2.72, 0, 0.4, 0.14, 2.12).rotation.x = 0.15
-      box(kiosk, 0xdec394, (i - 4) * 0.28, 1.15, 0.46, 0.13, 0.23, 0.14)
-    }
-    box(kiosk, paint(0xffefb2, false), 0, 2.39, 0.47, 1.66, 0.066, 0.068)
-    flare(kiosk, 0, 2.29, 0.6, 0xffac49, 4, 0.59)
-    for (let x of [-1.58, 1.58]) box(kiosk, 0x513125, x, 1.37, 0.39, 0.057, 2.56, 0.064)
-  }
-  const bulbs = [],
-    colors = []
-  for (let n = 0; n < 5; n++) {
-    let z = -4 - n * 1.45,
-      y = 7.4 + r() * 1.4
-    const points = []
-    for (let j = 0; j <= 52; j++) {
-      let x = (j - 26) * 0.36
-      let v = V(x, y - 1.31 + Math.pow(x / 8, 2) * 1.4 + 0.06 * x * (n - 2), z)
-      points.push(v)
-      if (n === 1 || n === 3) {
-        const col = [0xfc9683, 0x8cfad0, 0xffcc70, 0x8bbcff][j % 4]
-        box(world, paint(col, false), v.x, v.y - 0.039, z, 0.055, 0.094, 0.05)
-        bulbs.push(v.x, v.y - 0.039, z + 0.045)
-        colors.push(...new T.Color(col).toArray())
-      }
-    }
-    shape(world, new T.TubeGeometry(new T.CatmullRomCurve3(points), 45, 0.019, 4), 0x100e18, 0, 0, 0)
-  }
-  const strings = new T.BufferGeometry()
-  strings.setAttribute('position', new T.Float32BufferAttribute(bulbs, 3))
-  strings.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  world.add(
-    new T.Points(
-      strings,
-      new T.PointsMaterial({
-        size: 1.04,
-        transparent: true,
-        map: halo,
-        vertexColors: true,
-        depthWrite: false,
-        blending: T.AdditiveBlending,
-        fog: false,
-      }),
-    ),
-  )
-  let dust = new T.BufferGeometry(),
-    p = []
-  for (let j = 0; j < 280; j++) p.push(r() * 14 - 7, r() * 8, r() * 15 - 7)
-  dust.setAttribute('position', new T.Float32BufferAttribute(p, 3))
-  const specks = new T.Points(
-    dust,
-    new T.PointsMaterial({
-      size: 0.022,
-      transparent: true,
-      opacity: 0.44,
-      color: 0xffdfa2,
-      depthWrite: false,
-    }),
-  )
-  world.add(specks)
-  const hall = makeCampus(scene, r, lite, flare)
-  const campus = hall.root
-  batch(campus)
   // Only static geometry enters this depth pass. The players have separate
   // articulated projected shadows that follow every swing on all devices.
   sun.castShadow = true
@@ -366,16 +197,10 @@ export function makeArena(scene, lite) {
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias = 0.028
   sun.shadow.bias = -0.0003
-  campus.traverse((m) => {
-    if (!m.isMesh || m.material.transparent) return
-    m.castShadow = m.geometry.type !== 'PlaneGeometry' || m.material.alphaTest > 0
-    m.receiveShadow = !m.material.alphaTest
-  })
-  batch(seats)
-  batch(walls)
-  if (lite) {
+  function simplify(root) {
+    if (!lite) return
     const replace = new Map()
-    scene.traverse((m) => {
+    root.traverse((m) => {
       if (m.material?.map) m.material.map.anisotropy = 1
       if (m.material?.isMeshStandardMaterial) {
         if (!replace.has(m.material))
@@ -393,6 +218,198 @@ export function makeArena(scene, lite) {
       }
     })
   }
+
+  // The street venues share one court. Build it or the Hall on first
+  // selection so a launch never pays for both worlds and their textures.
+  function makeStreet() {
+    const r = rand(),
+      world = group(scene),
+      court = group(world)
+    const ground = graphic(1024, 2048, floorMap)
+    const wood = panel(
+      court,
+      new T.MeshStandardMaterial({ map: ground, roughness: 0.53, bumpMap: ground, bumpScale: 0.003 }),
+      0,
+      0,
+      0,
+      7.55,
+      14.7,
+    )
+    wood.rotation.x = -PI / 2
+    const outside = graphic(1024, 1024, (c, w, h) => {
+      c.fillStyle = '#463e39'
+      c.fillRect(0, 0, w, h)
+      for (let q = 0; q < 50000; q++) {
+        c.fillStyle = r() < 0.5 ? '#9587784d' : '#211d1d59'
+        c.fillRect(r() * w, r() * h, r() * 3, r() * 4)
+      }
+    })
+    outside.wrapS = outside.wrapT = T.RepeatWrapping
+    outside.repeat.set(5, 5)
+    panel(court, new T.MeshLambertMaterial({ map: outside }), 0, -0.017, 0, 45, 42).rotation.x = -PI / 2
+    courtNet(court, 6.25)
+    for (const s of [-1, 1]) {
+      const x = s * 3.13
+      box(court, 0x483023, x, 0.8, 0, 0.046, 1.6, 0.048)
+      box(court, 0xfab751, x, 1.57, 0, 0.065, 0.08, 0.065)
+      box(court, 0x3f302a, x, 0.022, 0, 0.21, 0.045, 0.21)
+      rod(court, 0x816952, V(x, 1.56, 0), V(x + s * 0.72, 0.01, 0), 0.009)
+    }
+    const walls = group(world),
+      seats = group(world)
+    const map = graphic(1590, 1024, facade)
+    const sign = new T.MeshLambertMaterial({ map })
+    for (let i = 0; i < 3; i++) {
+      let w = group(walls)
+      if (i) {
+        w.position.set(i === 1 ? 8.6 : -8.6, 0, 0)
+        w.rotation.y = i === 1 ? -PI / 2 : PI / 2
+      } else w.position.z = -10.4
+      panel(w, sign, 0, 6.8, 0, 21.5, 13.6)
+      for (let n = 0; n < 4; n++) {
+        box(w, 0x332c32, 0, 5.35 + n * 2.55, 0.24, 21.5, 0.25, 0.82)
+        box(w, 0x4a3e38, 0, 4, 0.28, 21.5, 0.16, 1.1)
+      }
+      for (let j = -4; j <= 4; j++) box(w, 0x3f3431, j * 2.35, 2, 0.18, 0.12, 4, 0.35)
+    }
+    for (let j = 0; j < 7; j++) {
+      const z = -8.7 - j * 0.94
+      box(seats, 0x242637, 0, 0.35 * j, z, 19, 0.66, 1.03)
+      for (let i = -13; i <= 13; i++) {
+        const x = i * 0.66
+        box(seats, j % 2 ? 0x773830 : 0x1c3850, x, 0.49 + j * 0.35, z, 0.51, 0.51, 0.46)
+        box(seats, j % 2 ? 0x99463a : 0x215781, x, 0.784 + j * 0.35, z - 0.19, 0.51, 0.54, 0.08)
+      }
+    }
+    box(seats, 0x1f2c43, 0, 7, -15.51, 34, 11, 0.65)
+    const stadiumLights = new T.MeshBasicMaterial()
+    for (let i = -8; i <= 8; i++) {
+      let x = i * 1.48
+      box(seats, 0x627595, x, 6.53, -15, 0.084, 8, 0.37)
+      box(seats, 0x33435e, x, 7.27, -9, 0.15, 0.28, 12)
+      if (i % 2 === 0) {
+        box(seats, 0x222130, x, 6.19, -12.5, 1.28, 0.68, 0.42)
+        for (let j = 0; j < 5; j++)
+          box(seats, stadiumLights, x + (j - 2) * 0.239, 6.19, -12.25, 0.17, 0.45, 0.078)
+        flare(seats, x, 6.17, -12.05, 0xffac29, 4.45, 0.9)
+      }
+    }
+    for (let j = 0; j < 3; j++) box(seats, 0x98b2cc, 0, 4.02 + j * 0.18, -15, 32, 0.079, 0.1)
+    for (let s of [-1, 1]) {
+      box(seats, 0x17293e, s * 9.14, 4, 0, 0.3, 9, 30)
+      for (let i = 0; i < 12; i++) {
+        box(seats, 0x3d6185, s * 8.89, 3.55, i * 2 - 13, 0.25, 7, 0.08)
+        box(seats, stadiumLights, s * 8.66, 5.35, i * 2 - 13, 0.1, 0.062, 1.81)
+      }
+    }
+    let label = panel(world, new T.MeshBasicMaterial(), 0, 3.51, -8.61, 6.22, 1.09)
+    for (const s of [-1, 1]) box(world, 0x87583a, s * 3.08, 2, -8.69, 0.056, 4.03, 0.055)
+    // Two tea stands at the street corners, lit behind the spectators.
+    const stands = group(walls),
+      stall = graphic(512, 256, (c, w, h) => {
+        const g = c.createRadialGradient(265, 30, 0, 265, 30, 230)
+        g.addColorStop(0, '#ffe9a7')
+        g.addColorStop(1, '#663c2b')
+        c.fillStyle = g
+        c.fillRect(0, 0, w, h)
+        for (let j = 1; j <= 3; j++) {
+          c.fillStyle = '#3c2c26'
+          c.fillRect(0, j * 84, w, 9)
+          for (let k = 0; k < 20; k++) {
+            c.fillStyle = ['#91422b', '#49625b', '#773136', '#bf8446'][k % 4]
+            c.fillRect(k * 26, j * 84 - 36, 19, 36)
+            c.fillRect(k * 26 + 5, j * 84 - 42, 10, 8)
+            c.fillStyle = '#ffe4a281'
+            c.fillRect(k * 26 + 3, j * 84 - 29, 5, 20)
+          }
+        }
+      })
+    for (let s of [-1, 1]) {
+      const kiosk = group(stands, s * 6.78, 0, -5.52)
+      kiosk.rotation.y = -s * 0.74
+      box(kiosk, 0x81432a, 0, 0.5, 0, 3.25, 1, 1.46)
+      panel(kiosk, new T.MeshBasicMaterial({ map: stall }), 0, 1.77, -0.62, 3.18, 1.64)
+      for (let i = 0; i < 9; i++) {
+        box(kiosk, i % 2 ? 0xb95027 : 0xe59e53, (i - 4) * 0.4, 2.72, 0, 0.4, 0.14, 2.12).rotation.x = 0.15
+        box(kiosk, 0xdec394, (i - 4) * 0.28, 1.15, 0.46, 0.13, 0.23, 0.14)
+      }
+      box(kiosk, paint(0xffefb2, false), 0, 2.39, 0.47, 1.66, 0.066, 0.068)
+      flare(kiosk, 0, 2.29, 0.6, 0xffac49, 4, 0.59)
+      for (let x of [-1.58, 1.58]) box(kiosk, 0x513125, x, 1.37, 0.39, 0.057, 2.56, 0.064)
+    }
+    const bulbs = [],
+      colors = []
+    for (let n = 0; n < 5; n++) {
+      let z = -4 - n * 1.45,
+        y = 7.4 + r() * 1.4
+      const points = []
+      for (let j = 0; j <= 52; j++) {
+        let x = (j - 26) * 0.36
+        let v = V(x, y - 1.31 + Math.pow(x / 8, 2) * 1.4 + 0.06 * x * (n - 2), z)
+        points.push(v)
+        if (n === 1 || n === 3) {
+          const col = [0xfc9683, 0x8cfad0, 0xffcc70, 0x8bbcff][j % 4]
+          box(world, paint(col, false), v.x, v.y - 0.039, z, 0.055, 0.094, 0.05)
+          bulbs.push(v.x, v.y - 0.039, z + 0.045)
+          colors.push(...new T.Color(col).toArray())
+        }
+      }
+      shape(world, new T.TubeGeometry(new T.CatmullRomCurve3(points), 45, 0.019, 4), 0x100e18, 0, 0, 0)
+    }
+    const strings = new T.BufferGeometry()
+    strings.setAttribute('position', new T.Float32BufferAttribute(bulbs, 3))
+    strings.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+    world.add(
+      new T.Points(
+        strings,
+        new T.PointsMaterial({
+          size: 1.04,
+          transparent: true,
+          map: halo,
+          vertexColors: true,
+          depthWrite: false,
+          blending: T.AdditiveBlending,
+          fog: false,
+        }),
+      ),
+    )
+    let dust = new T.BufferGeometry(),
+      p = []
+    for (let j = 0; j < 280; j++) p.push(r() * 14 - 7, r() * 8, r() * 15 - 7)
+    dust.setAttribute('position', new T.Float32BufferAttribute(p, 3))
+    const specks = new T.Points(
+      dust,
+      new T.PointsMaterial({
+        size: 0.022,
+        transparent: true,
+        opacity: 0.44,
+        color: 0xffdfa2,
+        depthWrite: false,
+      }),
+    )
+    world.add(specks)
+
+    batch(seats)
+    batch(walls)
+    simplify(world)
+    return { world, walls, seats, label, stadiumLights, specks }
+  }
+  function makeHall() {
+    // Keep the same tree and planter layout regardless of selection order.
+    const hall = makeCampus(scene, rand(1221916794), lite, flare)
+    const campus = hall.root
+    batch(campus)
+    campus.traverse((m) => {
+      if (!m.isMesh || m.material.transparent) return
+      m.castShadow = m.geometry.type !== 'PlaneGeometry' || m.material.alphaTest > 0
+      m.receiveShadow = !m.material.alphaTest
+    })
+
+    simplify(campus)
+    return hall
+  }
+  simplify(poles)
+  let hall, street
   scene.background = new T.Color(0x141520)
   scene.fog = new T.Fog(0x2b2631, 14, 34)
   // Independent fill on the athletes and stands when the lamps are behind them.
@@ -407,8 +424,10 @@ export function makeArena(scene, lite) {
     current = key
     setLamps(time)
     const outdoor = arena === 3
-    world.visible = !outdoor
-    campus.visible = outdoor
+    if (outdoor && !hall) hall = makeHall()
+    if (!outdoor && !street) street = makeStreet()
+    if (street) street.world.visible = !outdoor
+    if (hall) hall.root.visible = outdoor
     const light = lighting[time]
     scene.background.setHex(light.background)
     sky.color.setHex(light.sky)
@@ -440,6 +459,7 @@ export function makeArena(scene, lite) {
       scene.fog.near = arena === 2 ? 10 : 14
       scene.fog.far = arena === 1 ? 40 : 34
     }
+    const { walls, seats, label, stadiumLights } = street
     walls.visible = arena !== 1
     seats.visible = arena === 1
     label.material.map?.dispose()
@@ -452,8 +472,8 @@ export function makeArena(scene, lite) {
     set,
     update(t, game, venue) {
       audience(t, game, venue)
-      hall.wind.value = t
-      specks.position.y = Math.sin(t * 0.48) * 0.42
+      if (venue === 3) hall.wind.value = t
+      else street.specks.position.y = Math.sin(t * 0.48) * 0.42
     },
   }
 }

@@ -88,8 +88,11 @@ test('manual movement, jumping and dive cooldown', () => {
   const game = new Rally(base, () => {})
   game.phase = 'serve'
   game.action('clear')
+  for (let i = 0; i < 13; i++) game.update(1 / 120, { x: -1, z: 1 })
   game.action('jump')
-  for (let i = 0; i < 30; i++) game.update(1 / 120, { x: -1, z: 1 })
+  const launch = game.players[0].vx
+  for (let i = 0; i < 30; i++) game.update(1 / 120, { x: 1, z: -1 })
+  assert.equal(game.players[0].vx, launch)
   assert.ok(game.players[0].x < 0.4 && game.players[0].z > 3 && game.players[0].jump > 0.45)
   stepUntil(game, () => !game.receiver && game.flight.t > 0.13)
   game.action('dive')
@@ -189,15 +192,20 @@ test('the receiver steps forward for a drop, back for a clear and leaves net fau
   }
 })
 
-test('manual movement overrides an active run immediately and releasing stops it for that shot', () => {
+test('manual movement cancels follow and brakes before reversing', () => {
   const game = new Rally({ ...base, online: true }, () => {})
   game.phase = 'serve'
   game.action('clear')
   const p = game.players[1]
   stepUntil(game, () => game.flight.t > 0.43)
   assert.ok(p.vz < 0)
+  const velocity = p.vz
   game.update(1 / 120, idle, { x: 0, z: 1 })
+  assert.equal(game.assist, null)
+  assert.ok(p.vz > velocity && p.vz < 0)
+  for (let n = 0; n < 35; n++) game.update(1 / 120, idle, { x: 0, z: 1 })
   assert.ok(p.vz > 0)
+  for (let n = 0; n < 24; n++) game.update(1 / 120, idle)
   const { x, z } = p
   stepUntil(game, () => game.phase === 'point')
   assert.deepEqual([p.x, p.z], [x, z])
@@ -217,14 +225,18 @@ test('either player can turn off the assist independently', () => {
   }
 })
 
-test('humans stay put on release, dive, jump and new service', () => {
+test('players brake, carry dive momentum and keep the final position for service', () => {
   const game = new Rally({ ...base, online: true }, () => {})
   stepUntil(game, () => game.phase === 'serve')
   for (let i = 0; i < 10; i++) game.update(1 / 60, { x: -1, z: 1 }, { x: 1, z: -1 })
   const pos = () => game.players.map((p) => [p.x, p.z])
   const before = pos()
   game.update(1 / 60, idle, idle)
-  assert.deepEqual(pos(), before)
+  for (const [i, p] of game.players.entries()) {
+    const diff = Math.hypot(p.x - before[i][0], p.z - before[i][1])
+    assert.ok(diff > 0 && diff < 0.1)
+  }
+  for (let n = 0; n < 11; n++) game.update(1 / 60, idle, idle)
   for (const p of game.players) assert.equal(Math.hypot(p.vx, p.vz), 0)
   game.action('smash', 1)
   assert.equal(game.phase, 'serve')
@@ -236,9 +248,11 @@ test('humans stay put on release, dive, jump and new service', () => {
   game.action('jump', 0)
   game.action('dive', 1)
   stepUntil(game, () => game.phase === 'point')
-  assert.deepEqual(pos(), atDive)
+  const landed = pos()
+  assert.deepEqual(landed[0], atDive[0])
+  assert.ok(landed[1][1] < atDive[1][1] && landed[1][1] > atDive[1][1] - 0.6)
   stepUntil(game, () => game.phase === 'serve')
-  assert.deepEqual(pos(), atDive)
+  assert.deepEqual(pos(), landed)
   assert.equal(game.score.server, 0)
 })
 test('online guest can return a shuttle, score and serve, without AI', () => {
@@ -282,7 +296,8 @@ test('changing follow during a rally affects the selected receiver immediately',
   const stop = p.z
   game.setAssist(1, false)
   stepUntil(game, () => game.phase === 'point')
-  assert.equal(p.z, stop)
+  assert.ok(p.z < stop && p.z > stop - 0.6)
+  assert.equal(p.vz, 0)
 })
 
 test('an assisted diagonal sprint can reach a return, but only a shot actually hits it', () => {

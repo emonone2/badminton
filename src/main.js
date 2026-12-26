@@ -1,3 +1,4 @@
+import { targetFor, dragTarget } from './aim.js'
 import { modeArt, wordmark } from './menu-art.js'
 import { equipment, uniform, rackets, colorSlots } from './equipment.js'
 import { periods, validPeriod, defaultPeriod, cameraZoom, zoomMin, zoomMax } from './environment.js'
@@ -261,10 +262,48 @@ function connect(type) {
   net = new Online(options, ui)
   show('lobby')
 }
+// The gold reticle belongs to the next stroke. It is independent of the
+// movement stick and uses the same camera transform at every zoom.
+let aim = null,
+  dragging = null
+const servicePoints = () => (game.phase === 'serve' && !game.receiver ? game.score.points[0] : null)
+const canAim = () => screen === 'court' && !net?.blocked && (game.phase === 'serve' || game.phase === 'play')
+function markTarget(value) {
+  aim = value
+  const el = $('#aim')
+  if (!el) return
+  el.hidden = !value
+  if (value) trackTarget()
+}
+function trackTarget() {
+  const el = $('#aim')
+  if (!el || !aim || !view) return
+  const pixel = view.projectTarget(aim)
+  el.style.transform = 'translate3d(' + pixel.x + 'px,' + pixel.y + 'px,0)'
+}
+function dragShot(e) {
+  const held = pointers.get(e.pointerId)
+  if (!held || held.button.id === 'jump' || !canAim()) return
+  const dx = e.clientX - held.x,
+    dy = e.clientY - held.y
+  if (!held.drag && Math.hypot(dx, dy) < 8) return
+  held.drag = true
+  dragging = e.pointerId
+  const target = dragTarget(dx, dy, held.radius, servicePoints())
+  markTarget(target)
+  held.button.classList.add('targeting')
+}
+function courtAim(e) {
+  if (!canAim() || dragging !== null || e.target.closest('button,#stick,#score,.zoom')) return
+  const pos = view?.courtPoint(e.clientX, e.clientY)
+  if (!pos || Math.abs(pos.x) > 3.65 || pos.depth > 8) return
+  markTarget(pos.depth < -0.15 ? null : targetFor(pos, servicePoints()))
+}
+
 function action(shot) {
   if (net) {
-    if (!net.blocked) net.send({ type: 'action', shot })
-  } else game.action(shot)
+    if (!net.blocked) net.send({ type: 'action', shot, aim })
+  } else game.action(shot, 0, aim)
 }
 
 const venues = () => tr(['Dhaka', 'Arena', 'League', 'Hall'], ['ঢাকা', 'অ্যারেনা', 'লিগ', 'হল'])
@@ -392,13 +431,13 @@ function help() {
         .join('') +
       '</div><p>' +
       tr(
-        'Serve with a shot. As the shuttle comes back, press a shot before it lands. The blue ring marks its landing spot.',
-        'শট দিয়ে সার্ভ করো। শাটল ফিরলে মাটিতে পড়ার আগেই শট চাপো। নীল বৃত্তে শাটল পড়বে।',
+        'Drag a shot button and release, or tap the far court, then hit. Gold shows your target, blue the incoming shuttle. Serve diagonally. Keys 1–9 aim, with 7–9 deep.',
+        'শট বোতাম টেনে ছাড়ো বা বিপক্ষের কোর্টে ট্যাপ করে শট মারো। সোনালি চিহ্ন তোমার লক্ষ্য, নীলটি আসা শাটলের। সার্ভ আড়াআড়ি। ১–৯ দিয়ে লক্ষ্য বাছো, ৭–৯ দূরের জন্য।',
       ) +
       '</p><p>' +
       tr(
-        'Your player runs to the shuttle. Turn off Follow shuttle in Settings for manual movement. Use the stick, WASD or arrows to take over and aim. Tap the jumping player or press Space to jump. Esc pauses.',
-        'শাটল অনুসরণ চালু থাকলে খেলোয়াড় নিজেই দৌড়াবে। সেটিংসে এটি বন্ধ করতে পারো। জয়স্টিক, WASD বা তীরচিহ্ন দিয়ে নড়ো ও লক্ষ্য ঠিক করো। লাফাতে খেলোয়াড়ের ছবি বা Space চাপো। Esc বিরতি।',
+        'Move with the stick, WASD or arrows. Follow shuttle is optional in Settings. Jump with the purple button or Space. Esc pauses.',
+        'জয়স্টিক, WASD বা তীর দিয়ে নড়ো। সেটিংসে শাটল অনুসরণ বদলাও। লাফাতে বেগুনি বোতাম বা Space চাপো। Esc বিরতি।',
       ) +
       '</p>' +
       saveButton(),
@@ -513,22 +552,47 @@ function changeZoom(value) {
 }
 function hud() {
   return `<div class="hud">${circle('mute', opt.mute ? 'mute' : 'sound', tr('Sound', 'শব্দ'))}${circle('pause', 'pause', tr('Pause', 'বিরতি'))}
-  ${zoomButtons()}${net ? '<div id="netInfo"></div>' : ''}<div id="score"></div><span id="rally"></span><div id="hint" role="status"></div>
-  <div id="stick"><div id="thumb"></div><kbd>W A S D</kbd></div>
+  ${zoomButtons()}${net ? '<div id="netInfo"></div>' : ''}<div id="score" role="status" aria-live="polite"></div><span id="rally"></span><div id="hint" role="status"></div>
+  <div id="aim" aria-hidden="true" hidden><i></i></div><div id="stick"><div id="thumb"></div><kbd>W A S D</kbd></div>
   <button id="jump" class="action" data-shot="jump" aria-label="${tr('Jump', 'লাফ')}">${artButton('jump')}<kbd>Space</kbd></button>
   ${shots.map((s, i) => `<button id="${s}" class="action" aria-label="${moves()[i]}" data-shot="${s}">${artButton(s)}<kbd>${['J', 'L', 'K', 'I'][i]}</kbd></button>`).join('')}</div>`
 }
+const serveMark =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffd267" d="m5 18 1-9 9 9-9 1-2 3zm2-11 9-5 6 6-5 9-3-3 5-7-7 5z"/></svg>'
 function scoreboard() {
-  let score = $('#score')
+  const score = $('#score')
   if (!score) return
   const { server, points, games } = game.score
-  score.innerHTML =
-    game.players
-      .map(
-        (p, i) =>
-          `<div><span>${name(p.id, p.kit)}</span><b>${server === i ? '<i></i>' : ''}${num(points[i])}</b><small>${num(games[i])}</small></div>`,
-      )
-      .join('') + '<em>VS</em>'
+  const key = [server, ...points, ...games].join('-')
+  if (score.dataset.key !== key) {
+    score.dataset.key = key
+    score.innerHTML =
+      game.players
+        .map((p, i) => {
+          const active = server === i
+          const label = name(p.id, p.kit)
+          const award = game.phase === 'point' && game.winner === i
+          const mark = active ? '<i aria-label="' + tr('Serving', 'সার্ভ') + '">' + serveMark + '</i>' : ''
+          return (
+            '<div class="team' +
+            (award ? ' scored' : '') +
+            '">' +
+            '<div class="team-name"><span>' +
+            label +
+            '</span><small aria-label="' +
+            tr('Games won ', 'গেম জয় ') +
+            num(games[i]) +
+            '">' +
+            [0, 1].map((n) => '<u class="' + (games[i] > n ? 'won' : '') + '"></u>').join('') +
+            '</small></div>' +
+            mark +
+            '<b>' +
+            num(points[i]) +
+            '</b></div>'
+          )
+        })
+        .join('') + '<em>VS</em>'
+  }
   $('#rally').textContent = game.hits > 1 ? tr('Rally ', 'র‍্যালি ') + num(game.hits) : ''
 }
 function hint(text, big = false) {
@@ -607,7 +671,7 @@ function hudMessage() {
       hint(
         game.receiver
           ? tr('Get ready to receive', 'সার্ভের জন্য প্রস্তুত হও')
-          : tr('Your serve — press a shot', 'তোমার সার্ভ – একটা শট বোতাম চাপো'),
+          : tr('Serve · Drag a shot to aim', 'তোমার সার্ভ · শট টেনে লক্ষ্য ঠিক করো'),
       )
       break
     case 'play':
@@ -656,23 +720,38 @@ function pointText() {
   )
 }
 function countdown() {
-  const n = Math.ceil(game.timer)
-  if (n !== previousCount) {
-    previousCount = n
-    audio.play('tick')
+  const n = Math.max(1, Math.ceil(game.timer))
+  if (n === previousCount) {
+    if (game.timer < 0.23) $('#faceoff')?.classList.add('leaving')
+    return
+  }
+  previousCount = n
+  audio.play('tick')
+  const mode =
+    (net ? onlineName() : modes()[opt.mode]) +
+    (!net && opt.mode === 0 ? ' • ' + tr('Round ', 'রাউন্ড ') + num(round + 1) : '')
+  const [home, away] = game.players.map((p) => name(p.id, p.kit))
+  // Keep the face-off on screen and only restart the dial on each beat.
+  if (!$('#faceoff')) {
     hint(
-      '<span class="count">' +
-        num(n) +
-        '</span><small>' +
-        (net ? onlineName() : modes()[opt.mode]) +
-        (!net && opt.mode === 0 ? ' • ' + tr('Round ', 'রাউন্ড ') + num(round + 1) : '') +
-        '</small>',
+      '<div id="faceoff"><div class="match-label">' +
+        mode +
+        '</div><div class="duel"><span>' +
+        home +
+        '</span><b>VS</b><span>' +
+        away +
+        '</span></div><div class="beat"></div></div>',
       true,
     )
   }
+  $('.beat').innerHTML =
+    '<div class="count"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="38" pathLength="100"/></svg>' +
+    num(n) +
+    '</div>'
 }
 function onEvent(event, d) {
   if (event === 'hit') {
+    if (d.i === 0) markTarget(null)
     if (d.i === 0 && d.shot !== 'serve') tutorial = false
     audio.hit(d, game.hits, game.flight?.time ?? 0)
     hudMessage()
@@ -680,6 +759,7 @@ function onEvent(event, d) {
     hudMessage()
     audio.serve(game.score.points.every((n) => !n))
   } else if (event === 'score') {
+    markTarget(null)
     game.reason = d.reason
     hudMessage()
     audio.point(d, game.hits)
@@ -712,6 +792,8 @@ function controls() {
   if ($('#thumb')) $('#thumb').style.transform = 'translate(' + input.x * 38 + 'px,' + input.z * 38 + 'px)'
 }
 function clearInputs() {
+  markTarget(null)
+  dragging = null
   touches.clear()
   pinch = null
   keys.clear()
@@ -770,14 +852,14 @@ function activate(action) {
       opt.kit = draft
       persist()
       newGame()
-      view.background = null
+      if (view) view.background = null
     }
     draft = null
     show('profile')
     return
   }
   if (action === 'play-live') {
-    location.assign('https://emonone2.github.io/badminton/?v=1.2')
+    location.assign('https://emonone2.github.io/badminton/?v=1.3')
     return
   }
   if (action === 'online') {
@@ -854,7 +936,7 @@ function activate(action) {
         net.send({ type: 'assist', value: opt.assist })
       } else game.setAssist(0, opt.assist)
     }
-    if (id === 'quality') view.resize(+v)
+    if (id === 'quality') view?.resize(+v)
     if (id === 'deviceVoice') {
       audio.cancelVoice()
       audio.preview('voice')
@@ -930,23 +1012,22 @@ function separation() {
   return Math.hypot(a.x - b.x, a.y - b.y)
 }
 window.addEventListener('pointerdown', (e) => {
-  if (
-    screen !== 'court' ||
-    e.pointerType !== 'touch' ||
-    e.target.closest('button,#stick') ||
-    touches.size >= 2
-  )
-    return
+  if (screen !== 'court' || e.button !== 0 || e.target.closest('button,#stick') || touches.size >= 2) return
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
-  if (touches.size === 2) pinch = { distance: Math.max(10, separation()), value: opt.zoom }
+  if (touches.size === 2) {
+    pinch = { distance: Math.max(10, separation()), value: opt.zoom }
+    for (const point of touches.values()) point.zooming = true
+  }
 })
 window.addEventListener('pointermove', (e) => {
   if (!touches.has(e.pointerId)) return
-  touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  Object.assign(touches.get(e.pointerId), { x: e.clientX, y: e.clientY })
   if (pinch) updateZoom((pinch.value * separation()) / pinch.distance)
 })
 for (const type of ['pointerup', 'pointercancel'])
   window.addEventListener(type, (e) => {
+    const touch = touches.get(e.pointerId)
+    if (type === 'pointerup' && touch && !touch.zooming) courtAim(e)
     if (touches.delete(e.pointerId) && pinch) {
       persist()
       pinch = null
@@ -971,22 +1052,37 @@ ui.addEventListener('pointerdown', (e) => {
     stick = e.pointerId
     moveStick(e)
   } else {
-    pointers.set(e.pointerId, b)
+    if (pointers.size && b.id !== 'jump' && [...pointers.values()].some((h) => h.button.id !== 'jump')) return
+    pointers.set(e.pointerId, {
+      button: b,
+      x: e.clientX,
+      y: e.clientY,
+      previous: aim,
+      radius: Math.min(54, b.getBoundingClientRect().width * 0.52),
+    })
     b.classList.add('pressed')
-    const hits = game.hits
-    action(b.dataset.shot)
-    if (!net && hits === game.hits && b.dataset.shot !== 'jump' && b.dataset.shot !== 'dive')
-      audio.play('tap')
+    if (b.id === 'jump') action('jump')
   }
 })
 ui.addEventListener('pointermove', moveStick)
+ui.addEventListener('pointermove', dragShot)
 function release(e) {
   if (stick === e.pointerId) {
     stick = null
     joyX = joyZ = 0
     controls()
   }
-  pointers.get(e.pointerId)?.classList.remove('pressed')
+  const held = pointers.get(e.pointerId)
+  if (!held) return
+  const b = held.button
+  if (e.type === 'pointerup' && b.id !== 'jump' && canAim()) {
+    dragShot(e)
+    const hits = game.hits
+    action(b.dataset.shot)
+    if (!net && hits === game.hits && b.id !== 'dive') audio.play('tap')
+  } else if (held.drag && canAim()) markTarget(held.previous)
+  if (dragging === e.pointerId) dragging = null
+  b.classList.remove('pressed', 'targeting')
   pointers.delete(e.pointerId)
 }
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.addEventListener(ev, release)
@@ -1014,7 +1110,10 @@ window.addEventListener('keydown', (e) => {
   if (screen !== 'court') return
   e.preventDefault()
   audio.begin()
-  if (bindings[e.code]) {
+  if (/^(Digit|Numpad)[1-9]$/.test(e.code) && canAim()) {
+    const n = Number(e.code.slice(-1)) - 1
+    markTarget(dragTarget((n % 3) - 1, 1 - Math.floor(n / 3), 1, servicePoints()))
+  } else if (bindings[e.code]) {
     const id = bindings[e.code]
     $('#' + id)?.classList.add('pressed')
     action(id)
@@ -1042,7 +1141,7 @@ function resize() {
   document.body.style.setProperty('--scale', scale)
   document.body.style.setProperty('--area', innerWidth / scale + 'px')
   document.body.style.setProperty('--extra', Math.max(0, (innerHeight / scale - 640) * 0.37) + 'px')
-  view.resize(opt.quality)
+  view?.resize(opt.quality)
 }
 let lastFrame = 0
 function frame(ms) {
@@ -1083,22 +1182,46 @@ function frame(ms) {
     dt,
     document.body.className === 'menu',
   )
+  if (aim && court) trackTarget()
 }
 async function start() {
-  await document.fonts.ready
+  // Paint the menu before creating either renderer. Decode the two rigs
+  // alongside the fonts. The opening never holds up a tap or a key.
+  const loader = $('#loader')
+  const dismiss = () => {
+    loader.remove()
+    window.removeEventListener('pointerdown', dismiss)
+    window.removeEventListener('keydown', dismiss)
+  }
+  loader.addEventListener('animationend', (e) => {
+    if (e.target === loader) dismiss()
+  })
+  window.addEventListener('pointerdown', dismiss, { once: true })
+  window.addEventListener('keydown', dismiss, { once: true })
+  const paint = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  resize()
+  newGame()
+  show('home')
+  const opened = loader.getAnimations?.({ subtree: true })?.[0]?.currentTime ?? 0
+  loader.style.setProperty('--remaining', Math.max(0, 610 - opened) + 'ms')
+  loader.classList.add('ready')
+  window.addEventListener('resize', resize)
   await Promise.all([
     loadRigs(),
+    paint(),
     document.fonts.load('700 30px Game', 'কোর্ট'),
     document.fonts.load('800 40px Game', 'BADMINTON'),
   ])
   view = new View()
   resize()
-  window.addEventListener('resize', resize)
-  newGame()
-  show('home')
+  const canvas = $('#portrait')
+  if (canvas) view.portrait(canvas, opt.player, 0, opt.kit)
+  await paint()
+  lastFrame = performance.now()
   requestAnimationFrame(frame)
 }
 start().catch((e) => {
+  $('#loader')?.remove()
   ui.innerHTML =
     '<section class="dialog"><h2>BADMINTON</h2><p>Open in a browser with WebGL 2 enabled to play.</p></section>'
   console.error(e)
