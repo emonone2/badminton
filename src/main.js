@@ -1216,7 +1216,6 @@ async function start() {
   resize()
   const canvas = $('#portrait')
   if (canvas) view.portrait(canvas, opt.player, 0, opt.kit)
-  await paint()
   lastFrame = performance.now()
   requestAnimationFrame(frame)
 }

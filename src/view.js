@@ -204,14 +204,13 @@ export class View {
       h = innerHeight
     this.scale = Math.min(w / 360, h / 640)
     this.cam.aspect = w / h
-    this.r.setPixelRatio(
-      Math.min(
-        devicePixelRatio,
-        [650, 910, 1290, 1700][q] / h,
-        2050 / w,
-        lite ? Math.sqrt([156000, 215000, 292000, 464000][q] / (w * h)) : Infinity,
-      ),
+    this.pixelRatio = Math.min(
+      devicePixelRatio,
+      [650, 910, 1290, 1700][q] / h,
+      2050 / w,
+      lite ? Math.sqrt([156000, 215000, 292000, 464000][q] / (w * h)) : Infinity,
     )
+    this.r.setPixelRatio(this.pixelRatio)
     this.r.setSize(w, h, false)
     this.cam.updateProjectionMatrix()
   }
@@ -233,6 +232,12 @@ export class View {
       if (canvas && !canvas.dataset.loaded) this.portrait(canvas, opt.player, t, opt.kit)
       return
     }
+    // The menu background is blurred under the UI. Cap only that pass,
+    // then restore the selected court resolution for the match itself.
+    const ratio = menu
+      ? Math.min(this.pixelRatio, Math.sqrt(96000 / (innerWidth * innerHeight)))
+      : this.pixelRatio
+    if (r.getPixelRatio() !== ratio) r.setPixelRatio(ratio)
     this.background = key
     if (this.activeArena !== opt.arena || this.period !== opt.period) {
       document.querySelector('#shade').classList.toggle('night', opt.period === 2)

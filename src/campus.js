@@ -159,14 +159,7 @@ function hall(root, r) {
     [4.06, 0.57, fascia],
   ]) {
     const radius = y === 3.67 ? 5.42 : 5.4
-    shape(
-      rear,
-      new T.CylinderGeometry(radius, radius, h, 32, 1, mat !== blue, -0.57, 1.14),
-      mat,
-      0,
-      y,
-      -2.5,
-    )
+    shape(rear, new T.CylinderGeometry(radius, radius, h, 32, 1, mat !== blue, -0.57, 1.14), mat, 0, y, -2.5)
   }
   for (let i = 0; i < 23; i++) {
     const pot = group(root, -7.81, 0.065, i * 0.63 - 9.55)
@@ -182,8 +175,7 @@ function hall(root, r) {
         0.166,
         0.072,
       ).rotation.z = r() * 1.67 - 0.8
-      if (r() > 0.6)
-        orb(pot, j % 2 ? 0xffba29 : 0xe75e48, 0.076, 0.49, r() * 0.25 - 0.12, 0.057, 0.06, 0.06)
+      if (r() > 0.6) orb(pot, j % 2 ? 0xffba29 : 0xe75e48, 0.076, 0.49, r() * 0.25 - 0.12, 0.057, 0.06, 0.06)
     }
   }
   box(root, 0xc73532, -4.98, 0.115, -9.45, 1.5, 0.23, 1.21)
@@ -244,7 +236,8 @@ export function makeCampus(scene, r, lite, flare) {
   const shade = groundShade(root, trees)
   fence(root)
   const netLights = net(root, flare)
-  const soil = graphic(1024, 2048, (c, w, h) => grass(c, w, h, r))
+  const soilWidth = lite ? 512 : 1024
+  const soil = graphic(soilWidth, soilWidth * 2, (c, w, h) => grass(c, w, h, r))
   const strip = graphic(256, 256, (c, w, h) => {
     c.fillStyle = '#8d9059'
     c.fillRect(0, 0, w, h)
