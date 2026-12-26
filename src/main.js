@@ -281,7 +281,7 @@ function home() {
   <div class="shotlist">${shots.map((s, i) => btn('help', moves()[i], '', artButton(s) + moves()[i])).join('')}</div>
   ${btn('setup', tr('Match setup', 'ম্যাচ সেটআপ'), 'mode', '<strong>' + modes()[opt.mode] + '</strong><small>' + subtitles()[opt.mode] + '</small>' + icon('cup'))}
   ${nav('mode', opt.mode, 3)}
-  ${btn('online', onlineName(), 'onlineBtn', '<i></i>' + onlineName())}${card()}${btn('play', tr('Play', 'খেলো'), 'primary')}</section>`
+  ${btn('online', onlineName(), 'onlineBtn', '<i></i>' + onlineName())}${card()}${btn('play', tr('Play', 'খেলো'), 'primary')}${btn('play-live', tr('Play directly ↗', 'সরাসরি খেলো ↗'), 'smallLink liveLink')}</section>`
 }
 function choose(key, label, values) {
   return `<div class="setting"><label>${label}</label><div class="opts">${values.map((v, i) => btn('set-' + key + '-' + i, v, i === Number(opt[key]) ? 'chosen' : '')).join('')}</div></div>`
@@ -665,6 +665,10 @@ function newGame(playing = false) {
   }
 }
 function activate(action) {
+  if (action === 'play-live') {
+    location.assign('https://emonone2.github.io/badminton/?v=live')
+    return
+  }
   if (action === 'online') useServer = false
   if (action === 'server') {
     useServer = true
