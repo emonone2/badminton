@@ -956,6 +956,14 @@ kbd {
   margin-top: 14px;
   font-size: 16px;
 }
+.online .join {
+  margin-top: 10px;
+}
+.online summary {
+  margin-top: 16px;
+  color: #91efb7;
+  cursor: pointer;
+}
 .online .join,
 .seat {
   display: flex;

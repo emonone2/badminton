@@ -4,7 +4,7 @@ Play singles in Bangla or English on a Three.js court. Choose a local opponent o
 
 ## Play now
 
-**[Android APK ডাউনলোড করুন](https://github.com/emonone2/badminton/raw/refs/heads/main/downloads/BADMINTON.apk)** · Android 8.0+
+**[Android APK v1.1 ডাউনলোড করুন](https://github.com/emonone2/badminton/raw/refs/heads/main/downloads/BADMINTON.apk)** · Android 8.0+
 
 **[Play in your browser](https://emonone2.github.io/badminton/?v=golden-lamps)** — open on mobile or desktop without downloading.
 
@@ -37,11 +37,11 @@ Play singles in Bangla or English on a Three.js court. Choose a local opponent o
 | Reset zoom | Tap the zoom value | 0 |
 | Pause or resume | Pause menu | Esc |
 
-## Play a friend from GitHub Pages
+## Play a friend from Android or GitHub Pages
 
-Open [BADMINTON](https://emonone2.github.io/badminton/) on both phones. Select Online Multiplayer. Choose Create room on one phone, enter the six digits on the other, then tap Join. Both players should tap Ready and keep the tab visible. The creator runs the match, so closing their tab ends it.
+Open the Android app or [BADMINTON](https://emonone2.github.io/badminton/) on both phones. Select Online Multiplayer. Choose Create room on one phone, enter the six digits on the other, then tap Join. Both players should tap Ready and keep the tab visible. The creator runs the match, so closing their tab ends it.
 
-Private rooms on Pages use PeerJS Cloud for signalling and WebRTC for game data. The peers can see each other's IP address. Only share the code with a trusted friend. Service outages, network restrictions and mobile backgrounding can interrupt the game. Try a different network if pairing fails. Quick match and independent server hosting require a Node service.
+Private rooms on Android and Pages use PeerJS Cloud for signalling and WebRTC for game data. The peers can see each other's IP address. Only share the code with a trusted friend. Service outages, network restrictions and mobile backgrounding can interrupt the game. Try a different network if pairing fails. Quick match and independent server hosting require a Node service.
 
 ## Optional dedicated server
 
@@ -53,7 +53,7 @@ Private rooms on Pages use PeerJS Cloud for signalling and WebRTC for game data.
 4. Each player appears on the near side of their own screen. The HUD shows names, score, service, ping and match time. Either player can pause. Both players must resume to continue.
 5. Brief network drops pause play and trigger automatic reconnection. Keep the tab open. A room expires 30 seconds after a detected disconnect, after 10 minutes without input, or on explicit leave. Refreshing the page loses the in-memory seat token.
 
-To switch GitHub Pages to a dedicated server, select Server / Quick match. To use multiplayer from a downloaded file or static copy, enter the trusted Node service's base HTTPS address in the online menu. On an unknown static host this field appears after a failed connection. The simplest option is to open the Node site directly.
+To switch GitHub Pages to a dedicated server, select More → Server / Quick match. To use multiplayer from a downloaded file or static copy, enter the trusted Node service's base HTTPS address in the online menu. On an unknown static host this field appears after a failed connection. The simplest option is to open the Node site directly.
 
 ## Run locally or self-host
 

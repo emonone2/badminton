@@ -87,7 +87,7 @@ let net = null,
   serverURL = ''
 const onlineName = () => tr('Online Multiplayer', 'অনলাইন মাল্টিপ্লেয়ার')
 let useServer = false
-const direct = location.hostname.endsWith('.github.io')
+const direct = location.hostname === 'appassets.androidplatform.net' || location.hostname.endsWith('.github.io')
 function lobby() {
   const r = net?.room
   const leave = btn('leave', tr('Back to menu', 'মেনুতে ফিরো'), 'secondary')
@@ -116,30 +116,19 @@ function lobby() {
       serverURL
     return (
       headline +
-      '<p>' +
-      name(opt.player) +
-      ' · ' +
-      tr('Singles • Best of three', 'সিঙ্গেলস • তিন গেমের সেরা') +
-      '</p>' +
       (onlineError ? '<p role="alert">' + (errors[onlineError] || errors.invalid) + '</p>' : '') +
-      (direct && !external
-        ? '<p>' +
-          tr(
-            'Private room via PeerJS • Keep both screens open. Players may see each other’s IP.',
-            'PeerJS প্রাইভেট রুম • দুজনেই পেজ খোলা রাখো। একে অন্যের আইপি দেখতে পারো।',
-          ) +
-          '</p>'
-        : '') +
       (external
         ? '<input id="endpoint" aria-label="Server URL" type="url" placeholder="https://…onrender.com">'
         : '') +
       btn('create', tr('Create room', 'রুম তৈরি করো'), 'primary') +
-      (direct && !external
-        ? btn('server', tr('Server / Quick match', 'সার্ভার / দ্রুত ম্যাচ'), 'smallLink')
-        : btn('quick', tr('Quick match', 'দ্রুত ম্যাচ'), 'secondary')) +
-      '<div class="join"><input id="roomCode" aria-label="Room code" autocomplete="off" maxlength="16" placeholder="BADMINTON-…">' +
+      '<div class="join"><input id="roomCode" inputmode="numeric" aria-label="Room code" autocomplete="off" maxlength="16" placeholder="' +
+      tr('6-digit code', '৬ সংখ্যার কোড') + '">' +
       btn('join', tr('Join', 'যোগ দাও'), 'secondary') +
       '</div>' +
+      (direct && !external
+        ? '<details><summary>' + tr('More', 'আরও') + '</summary>' +
+          btn('server', tr('Server / Quick match', 'সার্ভার / দ্রুত ম্যাচ'), 'secondary') + '</details>'
+        : btn('quick', tr('Quick match', 'দ্রুত ম্যাচ'), 'secondary')) +
       leave +
       '</section>'
     )
@@ -151,7 +140,7 @@ function lobby() {
     (r.quick
       ? '<p>' + tr('Finding opponent…', 'প্রতিপক্ষ খুঁজছি…') + '</p>'
       : '<p class="roomcode">' +
-        String(r.code).replace(/[^A-Z0-9-]/g, '') +
+        String(r.code).slice(-6).replace(/[^0-9]/g, '') +
         '</p>' +
         btn('copy', tr('Copy code', 'কোড কপি করো'), 'smallLink')) +
     r.seats
@@ -207,6 +196,7 @@ function netInfo() {
 function connect(type) {
   const digits = $('#roomCode')
     .value.trim()
+    .replace(/[০-৯]/g, (digit) => digit.charCodeAt(0) - 0x09e6)
     .toUpperCase()
     .replace(/^BADMINTON-/, '')
   serverURL = $('#endpoint')?.value.trim() || ''
@@ -772,7 +762,10 @@ function activate(action) {
     location.assign('https://emonone2.github.io/badminton/?v=live')
     return
   }
-  if (action === 'online') useServer = false
+  if (action === 'online') {
+    useServer = false
+    if (direct) serverURL = ''
+  }
   if (action === 'server') {
     useServer = true
     show('lobby')
@@ -793,11 +786,12 @@ function activate(action) {
   if (action === 'ready') return net.send({ type: 'ready' })
   if (action === 'copy') {
     const el = $('[data-do="copy"]')
+    const code = net.room.code.slice(-6)
     navigator.clipboard
-      ?.writeText(net.room.code)
+      ?.writeText(code)
       .then(() => (el.textContent = tr('Copied', 'কপি হয়েছে')))
-      .catch(() => (el.textContent = net.room.code))
-    if (!navigator.clipboard) el.textContent = net.room.code
+      .catch(() => (el.textContent = code))
+    if (!navigator.clipboard) el.textContent = code
     return
   }
   if (net && (action === 'pause' || action === 'resume'))
