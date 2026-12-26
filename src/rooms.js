@@ -177,6 +177,12 @@ export function runRooms(wss, newCode, newToken) {
         }
         return
       }
+      // Settings can be changed while either seat has the match paused.
+      if (m.type === 'assist' && typeof m.value === 'boolean') {
+        seat.assist = m.value
+        room.game.setAssist(index, seat.assist)
+        return
+      }
       if (m.type === 'pause' && typeof m.value === 'boolean' && m.value !== seat.paused) {
         seat.paused = m.value
         resetInput(room)

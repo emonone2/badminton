@@ -4,9 +4,9 @@ Play singles in Bangla or English on a Three.js court. Choose a local opponent o
 
 ## Play now
 
-**[Play in your browser](https://emonone2.github.io/badminton/?v=shuttle-assist)** — open on mobile or desktop without downloading.
+**[Play in your browser](https://emonone2.github.io/badminton/?v=courtside)** — open on mobile or desktop without downloading.
 
-**[মোবাইলে সরাসরি খেলো](https://emonone2.github.io/badminton/?v=shuttle-assist)** — ডাউনলোড লাগবে না। বন্ধুর সঙ্গে খেলতে Online Multiplayer থেকে রুম তৈরি করে কোড শেয়ার করো। দুজনেই পেজ খোলা রাখো।
+**[মোবাইলে সরাসরি খেলো](https://emonone2.github.io/badminton/?v=courtside)** — ডাউনলোড লাগবে না। বন্ধুর সঙ্গে খেলতে Online Multiplayer থেকে রুম তৈরি করে কোড শেয়ার করো। দুজনেই পেজ খোলা রাখো।
 
 [Download the standalone game](https://github.com/emonone2/badminton/raw/refs/heads/main/index.html). Save as `BADMINTON.html` and open in a current browser with WebGL 2 and hardware acceleration. Some phone file viewers show a preview only. A hosted copy works directly in the browser. All solo modes, fonts, models and audio are bundled into the HTML.
 
@@ -19,7 +19,8 @@ Play singles in Bangla or English on a Three.js court. Choose a local opponent o
 - Local Quick Match ends at seven points. Classic Singles and online matches use best of three games to 21, win by two, capped at 30. Street Tournament has three successive best-of-three matches of increasing difficulty.
 - The red dot marks the server. After the countdown, use a shot to serve. Yellow serves short. Serve direction follows the score. Move into position yourself between rallies.
 - **Control your own movement** with the stick, WASD or arrows. Accelerate into a run, brake to reverse direction, and move more slowly sideways or backwards. Release to stop immediately. Your position carries over between rallies.
-- **Shuttle assist** defaults to **Light**. If you leave the controls idle, your player can take one step of up to 85 cm toward an incoming shot. Move, jump or dive to take over for the rest of that shot. You still choose and time every hit. Select **Match setup → Shuttle assist → Off** for fully manual movement. Each player’s choice is saved in their browser and applies to solo and online matches.
+- **Settings → Follow shuttle → On** makes your player sprint to an incoming shuttle and brake near the expected contact point. It starts on by default. You can change it from Match setup or pause and open Settings during a game. Each player’s choice is saved separately. Move, jump or dive to take over until your opponent returns the shuttle. Choose **Off** for manual movement.
+- Spectators sit on courtside chairs, follow the shuttle, stand up and applaud after a point. The crowd slider controls their recorded reactions.
 - Move to the blue landing ring and time a shot as the shuttle comes within reach. A white outline shows a queued shot. Use left and right to aim. Jump just before smashing a high return. Low smashes can catch the net. Dive extends your reach and has a cooldown.
 
 | Action | Touch | Keyboard |
@@ -29,7 +30,7 @@ Play singles in Bangla or English on a Three.js court. Choose a local opponent o
 | Smash | Red | K |
 | Drop | Yellow | L |
 | Dive | Blue | I |
-| Jump | Jump button | Space |
+| Jump | Purple jumping-player icon above the stick | Space |
 | Zoom in or out | + / − or pinch | + / − |
 | Reset zoom | Tap the zoom value | 0 |
 | Pause or resume | Pause menu | Esc |
@@ -81,7 +82,7 @@ Install Playwright Chromium with `npx playwright install chromium`, or set `CHRO
 - `src/sport.js` handles drag, gravity, reach, net and boundary checks, shot timing, service and scoring. `server/rooms.mjs` runs the same rules at 60 simulation steps per second. The server accepts validated controls and computes all points. `src/protocol.js` and `src/online.js` send poses at about 20 Hz and full updates at important events. Clients interpolate motion and evaluate the server's trajectory between packets.
 - `src/campus.js` builds a 3D hall entrance, rounded towers, awnings, grilles, potted plants, chairs, trees and a worn grass court. The reference photos and video are not part of the build. `src/arena.js` contains the other venues. `src/trees.js` builds branching trunks and wind-driven foliage. High graphics settings use a static depth map for the campus. Lower settings project the canopy onto the ground. `src/lighting.js` sets the sun, sky and floodlights. `src/shadows.js` projects each player's current pose onto the court.
 - `src/footwork.js` computes alternating steps from distance covered and solves hip and knee angles using the model's leg lengths. Jumping and diving suspend running footfalls.
-- `src/assets/` includes custom GLBs with 15 articulated parts. The face mesh is adapted from the [MakeHuman CC0 base mesh](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj), released in September 2020. `src/model.js` applies kit palettes, accessories and procedural joint poses. `src/crowd.js` instances a lower-detail spectator rig, tracks the shuttle and staggers reactions. These are stylized models with shared underlying faces and gestures. They do not reproduce individual people or simulate facial muscles.
+- `src/assets/` includes custom GLBs with 15 articulated parts. The face mesh is adapted from the [MakeHuman CC0 base mesh](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj), released in September 2020. `src/model.js` applies kit palettes, accessories and procedural joint poses. `src/crowd.js` instances the detailed spectator model and tracks the shuttle. `src/chairs.js` builds courtside seating. `src/celebration.js` times the reactions and solves knee flexion with fixed ankles during the rise and return to the seat. These are stylized models with shared underlying faces and gestures. They do not reproduce individual people or simulate facial muscles.
 - `src/sound.js` uses the uploaded match recording for Bangla calls, racket sounds and crowd reactions. Tap to unlock sound. Music, sound effects, crowd and voice have separate controls. The existing themes and movement sounds cover elements without clean source clips. See [audio guide](AUDIO.md).
 - `src/main.js`, `src/icons.js` and `src/style.css` implement bilingual menus, the lobby, HUD and controls. Settings and local records use browser storage where available.
 - `npm run build` regenerates the same self-contained HTML at `index.html` and `dist/index.html`. Three.js (MIT), Baloo 2 and Hind Siliguri (SIL Open Font License) notices are embedded. The server uses ws (MIT).

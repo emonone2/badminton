@@ -80,7 +80,7 @@ test('match results, net faults, game wins and normal points use appropriate cli
   for (const [args, expected] of [
     [
       [0, 'in', 'drop'],
-      ['winPoint', 'clap', 'wellDone'],
+      ['winPoint', 'clap', 'roar', 'wellDone'],
     ],
     [
       [0, 'in', 'clear'],
@@ -88,27 +88,27 @@ test('match results, net faults, game wins and normal points use appropriate cli
     ],
     [
       [0, 'in', 'smash'],
-      ['winPoint', 'applause', 'greatShot'],
+      ['winPoint', 'applause', 'roar', 'greatShot'],
     ],
     [
       [0, 'in', 'jumpSmash'],
-      ['winPoint', 'applause', 'amazed'],
+      ['winPoint', 'applause', 'roar', 'amazed'],
     ],
     [
       [0, 'in', 'clear', 'game'],
-      ['winPoint', 'clap', 'bravo'],
+      ['winPoint', 'clap', 'roar', 'bravo'],
     ],
     [
       [1, 'net', 'smash'],
-      ['net', 'losePoint', 'whistle'],
+      ['net', 'losePoint', 'whistle', 'applause'],
     ],
     [
       [1, 'out', 'smash'],
-      ['losePoint', 'laugh'],
+      ['losePoint', 'laugh', 'applause'],
     ],
     [
       [1, 'in', 'drop', 'match'],
-      ['losePoint', 'applause'],
+      ['losePoint', 'applause', 'roar'],
     ],
     [
       [0, 'in', 'jumpSmash', 'match'],

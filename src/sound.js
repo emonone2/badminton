@@ -1,3 +1,4 @@
+import { cheerDelay } from './celebration.js'
 import { impacts, reactions, calls, crowdLoop, encoderOffset, racketCue } from './audio/cues.js'
 import { renderTheme, noiseBuffer, noise, tone } from './audio/music.js'
 
@@ -82,7 +83,10 @@ export class Sound {
     smooth(this.master, this.muted ? 0 : 0.91, now, 0.008)
     for (const id of channels) smooth(this.bus[id], clampVolume(this.opt[id]), now)
     if (this.muted || !this.opt.voice) this.cancelVoice()
-    if (this.muted || !this.opt.crowd) this.stop('fans')
+    if (this.muted || !this.opt.crowd) {
+      this.stop('fans')
+      this.stop('ovation')
+    }
     if (this.muted || !this.opt.effects) this.stop('hit')
     if (this.speech && this.speech.volume !== clampVolume(this.opt.voice)) this.cancelVoice()
   }
@@ -158,6 +162,7 @@ export class Sound {
     this.generation++
     this.cancelVoice()
     this.stop('fans', 0.07)
+    this.stop('ovation', 0.07)
     this.stop('hit')
     this.scene = scene
     if (!this.ctx) return
@@ -168,7 +173,11 @@ export class Sound {
   // instead of playing a backlog of late gameplay events.
   sample(slot, id, delay = 0, scale = 1) {
     const [bank, bus] =
-      slot === 'voice' ? [calls, 'voice'] : slot === 'fans' ? [reactions, 'crowd'] : [impacts, 'effects']
+      slot === 'voice'
+        ? [calls, 'voice']
+        : slot === 'fans' || slot === 'ovation'
+          ? [reactions, 'crowd']
+          : [impacts, 'effects']
     if (!this.ctx || this.muted || !this.opt[bus]) return
     if (!this.recording) {
       const generation = this.generation,
@@ -251,13 +260,24 @@ export class Sound {
       }
     }
   }
+  celebrate(opening) {
+    // The first reaction follows the lean. As the crowd reaches its feet,
+    // let the original recording swell under the commentator. Schedule the
+    // second excerpt on the audio clock only after the first clip ends.
+    this.sample('fans', opening, cheerDelay)
+    const [from, to] = reactions[opening]
+    const duration = to - from
+    if (duration < 1.3) {
+      this.sample('ovation', duration < 0.57 ? 'roar' : 'applause', cheerDelay + duration, 0.55)
+    }
+  }
   point({ winner, reason, last, outcome }, hits) {
     const won = winner === 0
     const big = won && reason === 'in' && (last === 'smash' || last === 'jumpSmash')
     if (reason === 'net') this.play('net')
     this.play(won ? 'winPoint' : 'losePoint')
     if (!won) {
-      this.sample('fans', outcome === 'match' ? 'applause' : reason === 'out' ? 'laugh' : 'whistle', 0.07)
+      this.celebrate(outcome === 'match' ? 'applause' : reason === 'out' ? 'laugh' : 'whistle')
       return
     }
     this.points++
@@ -275,11 +295,7 @@ export class Sound {
     // on top of them, and let the final result line follow the last point.
     const speak = outcome !== 'match' && (big || hits >= 6 || this.points % 2 === 1 || outcome === 'game')
     const recorded = speak && this.opt.voice && !this.useDevice
-    this.sample(
-      'fans',
-      recorded ? (big ? 'applause' : 'clap') : outcome === 'match' ? 'roar' : 'cheer',
-      0.035,
-    )
+    this.celebrate(recorded ? (big ? 'applause' : 'clap') : outcome === 'match' ? 'roar' : 'cheer')
     if (speak || this.useDevice) {
       this.call(
         speak ? praise : null,

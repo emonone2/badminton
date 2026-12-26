@@ -130,7 +130,7 @@ test('manual stick inputs support a full quick match at each difficulty', (t) =>
   }
 })
 
-test('one light step moves only the receiver and never hits for them', () => {
+test('auto-follow accelerates, reaches the shuttle, brakes and leaves the hit to the receiver', () => {
   for (const [online, hz] of [
     [false, 120],
     [true, 60],
@@ -147,15 +147,20 @@ test('one light step moves only the receiver and never hits for them', () => {
     const [x, z] = pos(p),
       start = pos(server)
     const { x: tx, z: tz } = game.flight
+    let peak = 0
     for (let n = 0; n < hz * 1.5; n++) {
       game.update(1 / hz, idle, idle)
-      if (n < hz * 0.17) assert.deepEqual(pos(p), [x, z])
-      assert.ok(Math.hypot(p.vx, p.vz) <= 1.651)
+      if (n < hz * 0.06) assert.deepEqual(pos(p), [x, z])
+      const speed = Math.hypot(p.vx, p.vz)
+      peak = Math.max(peak, speed)
+      assert.ok(speed <= 7.25)
+      if (n > hz * 0.85) assert.equal(speed, 0)
       if (online) assert.deepEqual(pos(server), start)
     }
     const travel = Math.hypot(p.x - x, p.z - z)
-    assert.ok(travel > 0.8 && travel <= 0.85)
-    assert.ok(Math.hypot(tx - p.x, tz - p.z) < Math.hypot(tx - x, tz - z))
+    assert.ok(peak > 4.5)
+    assert.ok(travel > 1.5)
+    assert.ok(Math.hypot(tx - p.x, tz - p.z) < 0.24)
     assert.ok(p.step > 0)
     const stopped = pos(p)
     stepUntil(game, () => game.phase === 'serve')
@@ -184,7 +189,7 @@ test('the receiver steps forward for a drop, back for a clear and leaves net fau
   }
 })
 
-test('manual movement overrides an active step immediately and releasing stops it for that shot', () => {
+test('manual movement overrides an active run immediately and releasing stops it for that shot', () => {
   const game = new Rally({ ...base, online: true }, () => {})
   game.phase = 'serve'
   game.action('clear')
@@ -225,12 +230,15 @@ test('humans stay put on release, dive, jump and new service', () => {
   assert.equal(game.phase, 'serve')
   game.action('clear')
   stepUntil(game, () => game.flight.t > 0.16)
+  // Auto-follow has already started by the time a dive becomes available.
+  const atDive = pos()
+  assert.notDeepEqual(atDive[1], before[1])
   game.action('jump', 0)
   game.action('dive', 1)
   stepUntil(game, () => game.phase === 'point')
-  assert.deepEqual(pos(), before)
+  assert.deepEqual(pos(), atDive)
   stepUntil(game, () => game.phase === 'serve')
-  assert.deepEqual(pos(), before)
+  assert.deepEqual(pos(), atDive)
   assert.equal(game.score.server, 0)
 })
 test('online guest can return a shuttle, score and serve, without AI', () => {
@@ -258,4 +266,36 @@ test('online guest can return a shuttle, score and serve, without AI', () => {
     events.filter(([e]) => e === 'hit').map(([, d]) => d.i),
     [0, 1, 1],
   )
+})
+
+test('changing follow during a rally affects the selected receiver immediately', () => {
+  const game = new Rally({ ...base, online: true, assists: [true, false] }, () => {})
+  game.phase = 'serve'
+  game.action('clear')
+  const p = game.players[1]
+  const z = p.z
+  stepUntil(game, () => game.flight.t > 0.2)
+  assert.equal(p.z, z)
+  game.setAssist(1, true)
+  stepUntil(game, () => game.flight.t > 0.42)
+  assert.ok(p.z < z && p.vz < 0)
+  const stop = p.z
+  game.setAssist(1, false)
+  stepUntil(game, () => game.phase === 'point')
+  assert.equal(p.z, stop)
+})
+
+test('an assisted diagonal sprint can reach a return, but only a shot actually hits it', () => {
+  const game = new Rally({ ...base, online: true }, () => {})
+  game.phase = 'serve'
+  game.players[1].x = 2.4
+  game.players[1].z = -1.7
+  game.action('clear')
+  stepUntil(game, () => game.flight.t > 1.26)
+  assert.ok(game.players[1].x < -0.5 && game.players[1].z < -4.8)
+  assert.equal(game.hits, 1)
+  game.action('drop', 1)
+  stepUntil(game, () => game.hits === 2)
+  assert.equal(game.last, 'drop')
+  assert.equal(game.receiver, 0)
 })

@@ -565,8 +565,20 @@ h1 {
   accent-color: #ffaf68;
   display: block;
 }
-.sheet .volume {
+.sheet:has(.volume) {
+  top: 15px;
+  padding-bottom: 16px;
+}
+.sheet:has(.volume) h2 {
+  margin: 0 0 14px;
+}
+.sheet:has(.volume) .setting {
   margin-bottom: 10px;
+}
+.setting.toggle {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  align-items: center;
 }
 .guide {
   display: grid;
@@ -810,19 +822,24 @@ kbd {
   letter-spacing: 1px;
 }
 #jump {
-  position: absolute;
-  left: 37px;
-  bottom: 173px;
-  border: var(--rim);
-  background: #231c24a6;
-  border-radius: 26px;
-  min-width: 102px;
-  padding: 5px 13px;
-  font-size: 13px;
+  left: 10px;
+  bottom: 161px;
+}
+#jump .disc {
+  --shine: #dfbbff;
+  --main: #9759ee;
+  --edge: #6333b9;
+  --dark: #421d7d;
+  width: 62px;
+  height: 62px;
+}
+#jump kbd {
+  bottom: -11px;
+  right: 50%;
+  transform: translateX(50%);
 }
 @media (pointer: coarse) {
-  kbd,
-  #jump .space {
+  kbd {
     display: none;
   }
 }
@@ -831,7 +848,8 @@ kbd {
     left: max(calc((360px - var(--area)) / 2 + 38px), -238px);
   }
   #jump {
-    left: max(calc((360px - var(--area)) / 2 + 55px), -221px);
+    left: max(calc((360px - var(--area)) / 2 + 75px), -201px);
+    bottom: 179px;
   }
   #smash,
   #dive {
@@ -1034,12 +1052,7 @@ kbd {
 .sheet:has(.periods) .setting {
   margin-bottom: 8px;
 }
-.assist .setting {
-  display: grid;
-  grid-template-columns: 2fr 3fr;
-  align-items: center;
-}
-.assist .setting > label {
+.setting.toggle > label {
   margin-bottom: 0;
 }
 .sheet:has(.periods) h2 {

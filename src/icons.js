@@ -44,7 +44,25 @@ function racket(x, y, angle, scale) {
   return `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${scale})"><path d="M0 13V47" stroke="#fff" stroke-width="8"/><path d="M0 13V47" stroke-width="4"/><ellipse rx="12" ry="16" fill="#fff5ddc9" stroke="#fff" stroke-width="6"/><ellipse rx="12" ry="16" fill="none" stroke-width="2.7"/><g stroke-width=".6">${lines}</g><path d="M0 36V49" stroke-width="6"/></g>`
 }
 const dive = `<g stroke-width="1.6" fill="#fff9dc"><path d="M40 57l-18-1-8-7-4 5 12 10 19-1"/><path d="M43 61L25 68l-14-2 2-6 12 2 12-9" fill="#fbf2d5"/><path fill="#263357" d="M13 60L9 58 4 68l3 2 6-5m3-16-3-3-8 5 1 3 8-1"/><path fill="#ff9129" d="M36 54l18-6 9 7-22 10z"/><path fill="#ffb481" d="M54 48q-4-13 5-15l7 5-2 12-5 3zM52 59l6 9 13 1-1 4-15-1-9-11"/><path d="M52 44q-4-14 8-12l7-1q2 7-4 8l-7-1-1 6" fill="#263357"/><path fill="#ffc48d" d="M60 53l13 3 5-5 2 4-5 6-18-2"/></g>`
+// A leaping player, facing right, with the racket at full extension.
+const jump = `<g fill="none" stroke="#fff6d8" stroke-width="3.8">
+  <path d="M13 49l8-9 8 9m-16 11 8-9 8 9" />
+  <path d="M30 75l-3 8m9-13-2 10" stroke-width="2.6"/>
+</g>
+<g stroke-width="2.2" fill="#ffbf86">
+  <path d="M44 56L29 68l-13-4-2 6 17 6 19-10z"/>
+  <path d="M46 60l19-8 6 3 5 20-7 2-6-15-15 10z"/>
+  <path fill="#fffbed" d="M18 64l-6-2-4 11 4 2 5-5zm50 10 8-2 9 6-1 3-15-1z"/>
+  <path fill="#173e71" d="M38 54l17-2 7 11-12 8-4-5-8 5-7-8z"/>
+  <path d="M42 37L29 28l-4-7-4 2 3 10 15 13zM51 38l9-6 5-12 5 2-3 14-11 10z"/>
+  <path fill="#ff732e" d="M38 35l6 2 7-3 7 8-4 6 3 9-20 3 2-10-5-8z"/>
+  <path d="M40 40l2 16m4-15 6 12" stroke="#ffd842" fill="none" stroke-width="3"/>
+  <path d="M41 31q-6-15 6-15l6 4 2 10-5 4-1 4-7-1z"/>
+  <path fill="#18294e" d="M40 31l-4-8q-1-8 10-9l9 2q1 7-10 7l-1 5-3-2z"/>
+</g>
+${racket(76, 17, 30, 0.52)}`
 const art = {
+  jump,
   clear:
     '<path stroke-dasharray="3 4" fill="none" stroke-width="2" d="M15 81Q24 2 67 25"/>' +
     net(32, 54, 34, 16, 7) +

@@ -93,7 +93,9 @@ try {
     const start = data.matchLog.find((f) => f.phase === 'play').players[1]
     const end = data.matchLog.find((f) => f.phase === 'point').players[1]
     const distance = Math.hypot(end[0] - start[0], end[1] - start[1])
-    assert.ok(distance > 0.8 && distance <= 0.851)
+    assert.ok(distance > 1.5 && distance < 2.15)
+    const target = data.matchLog.find((f) => f.phase === 'play').flight
+    assert.ok(Math.hypot(target.x - end[0], target.z - end[1]) < 0.25)
   }
   await a.pressButton('pause')
   await b.waitForFunction(() => document.querySelector('#netInfo').textContent.includes('paused'))

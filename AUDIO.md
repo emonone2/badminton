@@ -32,6 +32,8 @@ Racket sounds follow accepted strikes, independent of when a button is pressed. 
 
 The source MP3 is embedded once in each standalone build. The audio context starts on the first interaction. The browser decodes the recording once, checks the first transient for encoder padding, and plays time ranges directly from the decoded stereo buffer. Quiet crowd sections are spliced with equal-power fades. The four original themes are rendered once per scene on demand and looped by Web Audio, including their effect tails. No polling timer is used for playback.
 
+The first recorded crowd reaction starts 90 ms after a point, with spectators beginning to lean forward. Short reactions lead into a separate cheer or applause excerpt once the opening sound has ended. The Crowd slider, mute, and pause controls apply to both excerpts. Replays share the same point event.
+
 Open Settings and move a slider. Releasing Sound effects previews a smash, Crowd previews a cheer and Voice previews a call. Music changes while the current loop plays. The speaker button mutes the entire mix. The game pauses and suspends audio on tab hide. A tap can resume audio if the mobile operating system interrupted it.
 
 Run the following from the repository root after `npm ci`.

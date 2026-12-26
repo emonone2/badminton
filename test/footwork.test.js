@@ -69,7 +69,8 @@ test('feet and footsteps stop at the boundary and do not cycle in flight', () =>
   for (let n = 0; n < 27; n++) g.update(1 / 60, { x: -1, z: 0 })
   assert.ok(p.jump > 0)
   assert.equal(p.step, phase)
-  assert.ok(!log.some(([type]) => type === 'step'))
+  assert.ok(!log.some(([type, side]) => type === 'step' && side === p.side))
+  assert.ok(log.some(([type, side]) => type === 'step' && side === -p.side))
 })
 
 test('feet alternate contact, the planted ankle is level and the joints remain finite', () => {

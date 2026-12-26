@@ -2,6 +2,8 @@ import { equipment, rackets } from './equipment.js'
 import { Replay, strongSmash, pointDelay, replayDuration } from './replay.js'
 // x is across the net, z points at the home player, distances in metres.
 export const limit = (x, a, b) => Math.max(a, Math.min(b, x))
+export const strideLength = (speed) => 0.53 + 0.161 * Math.min(6.5, speed)
+const jumpDuration = 0.64
 const mix = (a, b, s) => a + (b - a) * s
 export const athletes = [
   {
@@ -131,7 +133,7 @@ function player(side, id) {
 export class Rally {
   constructor(options, emit) {
     this.emit = emit
-    this.opt = options
+    this.assists = [0, 1].map((i) => options.assists?.[i] !== false)
     this.online = !!options.online
     this.score = new Score(!this.online && options.quick)
     this.players = [player(1, options.player), player(-1, options.rival)]
@@ -190,7 +192,7 @@ export class Rally {
     this.request = { shot, life: shot === 'dive' ? 0.71 : 1.1 }
   }
   jump(p) {
-    p.air = 0.62
+    p.air = jumpDuration
     this.emit('jump')
   }
   strike(i, shot) {
@@ -261,7 +263,7 @@ export class Rally {
     if (this.assist?.started) p.vx = p.vz = 0
     this.flight = new Flight(this.pos, x, -s * z, duration, shot, netFault)
     this.receiver = 1 - i
-    this.assist = this.planStep()
+    this.assist = this.planRun()
     this.replay?.record(this)
     this.emit('hit', { shot, i, jumping })
     if (this.online) return
@@ -290,39 +292,44 @@ export class Rally {
     this.assist = null
     this.emit('score', { winner, reason, last: this.last, outcome: this.outcome })
   }
-  // Take one short step toward the descending shuttle. Leave enough
-  // space for contact in front of the body, even on a fast, low smash.
-  planStep() {
+  setAssist(i, enabled) {
+    if (this.assists[i] === enabled) return
+    this.assists[i] = enabled
+    if (this.phase !== 'play' || this.receiver !== i) return
+    this.assist = enabled ? this.planRun() : null
+  }
+  // Intercept the descending shuttle in front of the racket. Lock this
+  // target once per shot so a high clear doesn't pull us towards the net.
+  planRun() {
     const i = this.receiver,
       f = this.flight
-    if ((!this.online && i === 1) || this.opt.assists?.[i] === false || f.out) return null
+    if ((!this.online && i === 1) || !this.assists[i] || f.out) return null
     const crossing = f.netTime()
     if (f.at(crossing).y <= 1.55) return null
     const p = this.players[i],
-      target = f.at(Math.max(crossing, f.time - 0.16))
+      target = f.at(Math.max(crossing, f.time - 0.14))
     target.z = p.side * limit(p.side * target.z + 0.32, 0.38, 6.86)
-    const gap = distance(p, target)
-    if (gap <= 0.5) return null
-    const k = Math.min(0.85, gap - 0.5) / gap
-    return { x: mix(p.x, target.x, k), z: mix(p.z, target.z, k), started: false }
+    return { x: target.x, z: target.z, started: false }
   }
-  stepTowardShuttle(p, axis, dt) {
+  runToShuttle(p, axis, dt) {
     const target = this.assist
-    // Once the receiver takes over, releasing the stick must still stop them.
+    // Only genuine input affects shot direction. A manual override lasts
+    // until the opponent returns the shuttle again.
     if (axis.x || axis.z || p.air || p.dive) {
       if (target.started) p.vx = p.vz = 0
       this.assist = null
       return false
     }
-    const elapsed = this.flight.t - 0.18
-    if (elapsed <= 0) return false
+    if (this.flight.t < 0.065) return false
     const gap = distance(p, target)
-    if (gap < 0.01) {
+    if (gap <= 0.16) {
       this.assist = null
       return false
     }
     target.started = true
-    const speed = Math.min(1.65, elapsed * 10, gap * 8)
+    // Brake before reaching the target (v² = 2ad), with a small allowance
+    // for the final foot plant. The same acceleration limits apply online.
+    const speed = Math.min(5.25 + 0.023 * athletes[p.id].speed, Math.sqrt(2 * 21 * (gap - 0.15)))
     this.move(p, (target.x - p.x) / gap, (target.z - p.z) / gap, dt, speed)
     return true
   }
@@ -347,12 +354,12 @@ export class Rally {
         z = dz * top
       const airborne = p.air > 0 && p.air < 0.54
       const braking = p.vx * (x - p.vx) + p.vz * (z - p.vz) < 0
-      const push = airborne ? (p.air > 0.4 ? 9 : 3.5) : braking ? 35 : 17
+      const push = airborne ? (p.air > 0.4 ? 9 : 3.5) : braking ? 29 : 21
       const start = !p.vx && !p.vz && !airborne ? 1.45 : 0
       const delta = Math.hypot(x - p.vx, z - p.vz)
       const k = delta === 0 ? 1 : Math.min(1, (start + push * dt) / delta)
-      p.vx = dx ? mix(p.vx, x, k) : 0
-      p.vz = dz ? mix(p.vz, z, k) : 0
+      p.vx = mix(p.vx, x, k)
+      p.vz = mix(p.vz, z, k)
     }
     const oldX = p.x,
       oldZ = p.z
@@ -364,7 +371,7 @@ export class Rally {
     // cannot keep triggering steps, and a jump never plays running sounds.
     const travel = Math.hypot(p.x - oldX, p.z - oldZ)
     if (!travel || p.air || p.dive) return
-    const stride = 0.53 + 0.161 * Math.min(6, Math.hypot(p.vx, p.vz))
+    const stride = strideLength(Math.hypot(p.vx, p.vz))
     const prev = p.step
     p.step += (Math.PI * travel) / stride
     if (Math.floor(prev / Math.PI) !== Math.floor(p.step / Math.PI)) this.emit('step', p.side)
@@ -379,7 +386,7 @@ export class Rally {
       p.dive = Math.max(0, p.dive - dt)
       if (p.air > 0) {
         p.air = Math.max(0, p.air - dt)
-        p.jump = 5.4 * p.air * (0.62 - p.air)
+        p.jump = 0.5 * 9.81 * p.air * (jumpDuration - p.air)
         if (!p.air) this.emit('land')
       }
     }
@@ -405,7 +412,7 @@ export class Rally {
     for (let i = 0; i < (this.online ? 2 : 1); i++) {
       const p = this.players[i],
         axis = this.inputs[i]
-      if (i === this.receiver && this.assist && this.stepTowardShuttle(p, axis, dt)) continue
+      if (i === this.receiver && this.assist && this.runToShuttle(p, axis, dt)) continue
       const speed = p.dive > 0.37 ? 7.25 : p.dive ? 1.2 : 4.38 + 0.021 * athletes[p.id].speed
       this.move(p, axis.x, axis.z, dt, speed)
     }

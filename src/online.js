@@ -36,6 +36,7 @@ export class Online {
           ? { type: 'resume', code: this.room.code, token: this.room.token }
           : { type, id, arena, period, code, kit, assist },
       )
+      if (this.room) this.send({ type: 'assist', value: assist })
       const ping = () => {
         this.pingStart = performance.now()
         this.send({ type: 'ping' })
@@ -120,6 +121,9 @@ export class Online {
     g.timer = m.timer
     g.clock = m.clock
     if (m.match) {
+      // A full refresh (including reconnects) may describe the same shot.
+      // Preserve its identity so an extra snapshot cannot reset the replay.
+      const sameFlight = g.phase === 'play' && g.hits === m.match.hits && g.flight
       Object.assign(g, m.match)
       g.receiver ^= flip
       if (g.winner !== null) g.winner ^= flip
@@ -128,7 +132,7 @@ export class Online {
       g.score.games = order(g.score.games)
       g.score.history = g.score.history.map(order)
       if (g.flight) {
-        g.flight = Object.assign(Object.create(Flight.prototype), mirror(g.flight), {
+        g.flight = Object.assign(sameFlight || Object.create(Flight.prototype), mirror(g.flight), {
           from: mirror(g.flight.from),
         })
       }

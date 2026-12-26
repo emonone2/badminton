@@ -252,18 +252,20 @@ export class Athlete {
     root.rotation.y = s < 0 ? PI : 0
     hips.position.y = 0.893 + bob + up + celebrate - dive * 0.52 - (lose ? 0.06 : 0)
     hips.rotation.x = -dive * 1.06
-    hips.rotation.z = -(p.vx * s) * 0.016
+    hips.rotation.z = -(p.vx * s) * 0.021
+    hips.rotation.y = run * (0.11 * swing - 0.048 * p.vx * s) * (1 - hit)
     body.rotation.x =
       (preview ? 0.018 : -0.118) +
       p.vz * s * 0.027 -
       run * 0.055 +
       (high ? 0.23 : -0.42) * hit -
       (lose ? 0.35 : 0)
-    const turn = limit(p.vx * s * 0.06, -0.34, 0.34)
+    const turn = limit(p.vx * s * 0.07, -0.42, 0.42)
     body.rotation.y =
-      -turn +
+      -turn -
+      hips.rotation.y +
       (preview ? 0.31 : 0.11) +
-      swing * run * 0.17 +
+      swing * run * 0.11 +
       (back ? -0.87 : 0.82) * hit -
       (preview ? 0.04 : 0.16) * Math.sin(t * 3)
     head.rotation.x = -body.rotation.x * 0.65 + (preview ? -0.055 : 0.12) - (lose ? 0.48 : 0)

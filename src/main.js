@@ -288,8 +288,14 @@ function home() {
   ${nav('mode', opt.mode, 3)}
   ${btn('online', onlineName(), 'onlineBtn', '<i></i>' + onlineName())}${card()}${btn('play', tr('Play', 'খেলো'), 'primary')}${btn('play-live', tr('Play directly', 'সরাসরি খেলো'), 'smallLink liveLink', tr('Play directly', 'সরাসরি খেলো') + icon('right'))}</section>`
 }
-function choose(key, label, values) {
-  return `<div class="setting"><label>${label}</label><div class="opts">${values.map((v, i) => btn('set-' + key + '-' + i, v, i === Number(opt[key]) ? 'chosen' : '')).join('')}</div></div>`
+function choose(key, label, values, modifier = '') {
+  return `<div class="setting ${modifier}"><label>${label}</label><div class="opts">${values.map((v, i) => btn('set-' + key + '-' + i, v, i === Number(opt[key]) ? 'chosen' : '')).join('')}</div></div>`
+}
+function assistOptions() {
+  const label = tr('Follow shuttle', 'শাটল অনুসরণ')
+  const choice = (on, text) =>
+    `<button type="button" data-do="set-assist-${Number(on)}" aria-pressed="${opt.assist === on}" class="${opt.assist === on ? 'chosen' : ''}">${text}</button>`
+  return `<div class="setting toggle"><label>${label}</label><div class="opts" role="group" aria-label="${label}">${choice(true, tr('On', 'চালু'))}${choice(false, tr('Off', 'বন্ধ'))}</div></div>`
 }
 function setup() {
   return title(
@@ -309,9 +315,9 @@ function setup() {
       tr('Time of day', 'সময়') +
       '</label>' +
       timeOptions() +
-      '</div><div class="assist">' +
-      choose('assist', tr('Shuttle assist', 'শাটল অনুসরণ'), tr(['Off', 'Light'], ['বন্ধ', 'হালকা'])) +
-      '</div><p>' +
+      '</div>' +
+      assistOptions() +
+      '<p>' +
       subtitles()[opt.mode] +
       '</p><p>' +
       tr(
@@ -332,7 +338,8 @@ function settings() {
         tr('Graphics', 'গ্রাফিক্স'),
         tr(['Low', 'Medium', 'High', 'Ultra'], ['লো', 'মাঝারি', 'হাই', 'আল্ট্রা']),
       ) +
-      choose('mute', tr('Sound', 'শব্দ'), tr(['On', 'Off'], ['চালু', 'বন্ধ'])) +
+      assistOptions() +
+      choose('mute', tr('Sound', 'শব্দ'), tr(['On', 'Off'], ['চালু', 'বন্ধ']), 'toggle') +
       ['music', 'effects', 'crowd', 'voice']
         .map(
           (id, i) =>
@@ -383,8 +390,8 @@ function help() {
       ) +
       '</p><p>' +
       tr(
-        'Shuttle assist takes one small step for you. Turn it off in Match setup. Move and aim with the stick, WASD or arrows. Release to stop. Space jumps. Esc pauses.',
-        'শাটল ফিরলে খেলোয়াড় একটু এগোবে। ম্যাচ সেটআপে শাটল অনুসরণ বন্ধ করতে পারো। জয়স্টিক, WASD বা তীরচিহ্ন দিয়ে নড়ো ও লক্ষ্য ঠিক করো। থামতে ছেড়ে দাও। Space লাফ, Esc বিরতি।',
+        'Your player runs to the shuttle. Turn off Follow shuttle in Settings for manual movement. Use the stick, WASD or arrows to take over and aim. Tap the jumping player or press Space to jump. Esc pauses.',
+        'শাটল অনুসরণ চালু থাকলে খেলোয়াড় নিজেই দৌড়াবে। সেটিংসে এটি বন্ধ করতে পারো। জয়স্টিক, WASD বা তীরচিহ্ন দিয়ে নড়ো ও লক্ষ্য ঠিক করো। লাফাতে খেলোয়াড়ের ছবি বা Space চাপো। Esc বিরতি।',
       ) +
       '</p>' +
       saveButton(),
@@ -501,7 +508,7 @@ function hud() {
   return `<div class="hud">${circle('mute', opt.mute ? 'mute' : 'sound', tr('Sound', 'শব্দ'))}${circle('pause', 'pause', tr('Pause', 'বিরতি'))}
   ${zoomButtons()}${net ? '<div id="netInfo"></div>' : ''}<div id="score"></div><span id="rally"></span><div id="hint" role="status"></div>
   <div id="stick"><div id="thumb"></div><kbd>W A S D</kbd></div>
-  <button id="jump" data-shot="jump">${tr('Jump', 'লাফ')}<span class="space"> · Space</span></button>
+  <button id="jump" class="action" data-shot="jump" aria-label="${tr('Jump', 'লাফ')}">${artButton('jump')}<kbd>Space</kbd></button>
   ${shots.map((s, i) => `<button id="${s}" class="action" aria-label="${moves()[i]}" data-shot="${s}">${artButton(s)}<kbd>${['J', 'L', 'K', 'I'][i]}</kbd></button>`).join('')}</div>`
 }
 function scoreboard() {
@@ -597,7 +604,13 @@ function hudMessage() {
       )
       break
     case 'play':
-      hint(!game.receiver && tutorial ? tr('Move to the ring and hit', 'নীল বৃত্তে গিয়ে মারো') : '')
+      hint(
+        !game.receiver && tutorial
+          ? opt.assist
+            ? tr('Time your shot', 'সময়মতো শট চাপো')
+            : tr('Move to the ring and hit', 'নীল বৃত্তে গিয়ে মারো')
+          : '',
+      )
       break
     case 'point':
       hint(pointText(), true)
@@ -823,6 +836,12 @@ function activate(action) {
   } else if (action.startsWith('set-')) {
     const [, id, v] = action.split('-')
     opt[id] = typeof opt[id] === 'boolean' ? !!Number(v) : +v
+    if (id === 'assist') {
+      if (net) {
+        net.options.assist = opt.assist
+        net.send({ type: 'assist', value: opt.assist })
+      } else game.setAssist(0, opt.assist)
+    }
     if (id === 'quality') view.resize(+v)
     if (id === 'deviceVoice') {
       audio.cancelVoice()
