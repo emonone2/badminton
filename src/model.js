@@ -1,3 +1,6 @@
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import athleteModel from './assets/athlete.glb'
+import spectatorModel from './assets/spectator.glb'
 import * as T from 'three'
 import { limit } from './sport.js'
 const PI = Math.PI
@@ -60,78 +63,6 @@ export function rod(parent, color, from, to, r, r2 = r) {
   m.quaternion.setFromUnitVectors(V(0, 1, 0), delta.normalize())
   return m
 }
-// Elliptical cross sections sculpt the face, tapered clothing and shoes.
-function sculpt(p, c, sections, n = 15) {
-  let pos = [],
-    id = []
-  sections.forEach(([y, w, d, z = 0, x = 0], i) => {
-    for (let j = 0; j < n; j++) {
-      let t = (2 * PI * j) / n
-      pos.push(x + w * Math.sin(t), y, z + d * Math.cos(t))
-      if (i) {
-        let a = (i - 1) * n + j,
-          b = (i - 1) * n + ((j + 1) % n)
-        id.push(a, b, a + n, b, b + n, a + n)
-      }
-    }
-  })
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-  geo.setIndex(id)
-  geo.computeVertexNormals()
-  return shape(p, geo, c, 0, 0, 0)
-}
-function face(p, a) {
-  const skin = a.skin,
-    hair = a.hair
-  sculpt(p, skin, [
-    [-0.146, 0.01, 0.01, -0.038],
-    [-0.134, 0.069, 0.072, -0.032],
-    [-0.095, 0.115, 0.104, -0.012],
-    [-0.035, 0.138, 0.13],
-    [0.064, 0.142, 0.135],
-    [0.123, 0.12, 0.115],
-    [0.166, 0.008, 0.01],
-  ])
-  orb(p, hair, 0, 0.088, 0.022, 0.155, 0.123, 0.151)
-  orb(p, hair, 0, 0.018, 0.093, 0.132, 0.107, 0.073)
-  for (let s of [-1, 1]) {
-    orb(p, skin, 0.137 * s, -0.036, 0, 0.026, 0.041, 0.025)
-    orb(p, hair, s * 0.132, 0.037, -0.014, 0.017, 0.061, 0.049)
-    const x = s * 0.057
-    orb(p, 0xfff0cf, x, -0.021, -0.12, 0.031, 0.021, 0.012)
-    orb(p, 0x251726, x, -0.021, -0.132, 0.015, 0.019, 0.006)
-    orb(p, paint(0xffffff, false), x + 0.004, -0.014, -0.139, 0.005, 0.005, 0.003)
-    orb(p, hair, x, 0.014, -0.13, 0.04, 0.008, 0.008).rotation.z = 0.14 * s
-  }
-  orb(p, skin, 0, -0.05, -0.131, 0.016, 0.019, 0.017)
-  const smile = new T.CatmullRomCurve3([
-    V(-0.038, -0.079, -0.115),
-    V(0, -0.088, -0.124),
-    V(0.038, -0.079, -0.115),
-  ])
-  shape(p, new T.TubeGeometry(smile, 10, 0.0045, 5, false), 0x591f22, 0, 0, 0)
-  for (let j = 0; j < 8; j++) {
-    let t = j / 7
-    const lock = orb(
-      p,
-      hair,
-      (t - 0.48) * 0.247,
-      0.116 + Math.sin(t * 3) * 0.026,
-      -0.092,
-      0.044,
-      0.065 + 0.02 * t,
-      0.061,
-    )
-    lock.rotation.z = a.number === 11 ? -0.4 : 0.76
-    lock.rotation.x = -0.34
-  }
-  if (a.number === 9 || a.number === 3)
-    sculpt(p, a.trim, [
-      [0.03, 0.154, 0.154, 0.009],
-      [0.069, 0.161, 0.157, 0.009],
-    ])
-}
 function racket(p, color) {
   rod(p, 0x171525, V(0, -0.075, 0), V(0, 0.116, 0), 0.019)
   rod(p, color, V(0, 0.116, 0), V(0, 0.382, 0), 0.009, 0.006)
@@ -161,41 +92,90 @@ function racket(p, color) {
     0.32,
   )
 }
+
+// The GLBs use local joint pivots. U encodes a uniform/skin palette slot,
+// V holds baked occlusion. Keep these shared buffers immutable across kits.
+let rigs
+export async function loadRigs() {
+  const loader = new GLTFLoader()
+  rigs = await Promise.all(
+    [athleteModel, spectatorModel].map(async (file) => {
+      const gltf = await loader.parseAsync(
+        file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
+        '',
+      )
+      return gltf.scene
+    }),
+  )
+}
+export function rig(crowd = false) {
+  const root = rigs[+crowd].clone()
+  const get = (k) => root.getObjectByName(k)
+  const pair = (...keys) => [0, 1].map((i) => Object.fromEntries(keys.map((k) => [k, get(k + i)])))
+  return {
+    root,
+    hips: get('hips'),
+    body: get('body'),
+    head: get('head'),
+    arms: pair('arm', 'elbow', 'hand'),
+    legs: pair('leg', 'knee', 'shoe'),
+  }
+}
+export function kit(geo, a) {
+  const colors = [
+    a.skin,
+    a.shirt,
+    a.trim,
+    a.shorts ?? 0x17213a,
+    0xfcf4da,
+    0xebece4,
+    a.hair,
+    0x211219,
+    0xeee4d5,
+    0x8d4338,
+  ].map((h) => new T.Color(h))
+  const uv = geo.attributes.uv,
+    out = new Float32Array(uv.count * 3)
+  for (let i = 0; i < uv.count; i++) {
+    const c = colors[Math.round(uv.getX(i) * 10)],
+      f = uv.getY(i)
+    out[i * 3] = c.r * f
+    out[i * 3 + 1] = c.g * f
+    out[i * 3 + 2] = c.b * f
+  }
+  const g = geo.clone()
+  g.setAttribute('color', new T.BufferAttribute(out, 3))
+  return g
+}
 export class Athlete {
   constructor(parent, a) {
-    this.root = group(parent)
-    this.hips = group(this.root)
-    this.body = group(this.hips)
-    this.head = group(this.body, 0, 0.761, -0.02)
-    const body = this.body,
-      shirt = a.shirt,
-      trim = a.trim,
-      skin = a.skin,
-      shorts = 0x17213a
-    sculpt(this.hips, shorts, [
-      [-0.104, 0.141, 0.073],
-      [-0.053, 0.177, 0.123],
-      [0.045, 0.18, 0.124],
-      [0.093, 0.162, 0.11],
-    ])
-    sculpt(body, shirt, [
-      [0.048, 0.186, 0.132],
-      [0.081, 0.182, 0.124],
-      [0.16, 0.161, 0.108],
-      [0.38, 0.218, 0.131],
-      [0.52, 0.211, 0.113],
-      [0.568, 0.166, 0.09],
-      [0.58, 0.068, 0.07],
-    ])
-    sculpt(body, trim, [
-      [0.55, 0.117, 0.107],
-      [0.589, 0.081, 0.088],
-    ])
-    sculpt(body, skin, [
-      [0.57, 0.075, 0.077],
-      [0.756, 0.069, 0.064],
-    ])
-    face(this.head, a)
+    Object.assign(this, rig())
+    parent.add(this.root)
+    const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 })
+    this.root.traverse((m) => {
+      if (!m.isMesh) return
+      m.geometry = kit(m.geometry, a)
+      m.material = material
+    })
+    const body = this.body
+    this.head.scale.set(a.number === 11 ? 0.96 : 1.07, a.number === 7 ? 0.986 : 1.025, 1)
+    body.scale.x = a.number === 7 ? 1.025 : a.number === 9 ? 0.93 : 1
+    if (a.number === 9 || a.number === 3)
+      shape(
+        this.head,
+        new T.CylinderGeometry(0.091, 0.09, 0.023, 24, 1, true),
+        a.trim,
+        0,
+        0.05,
+        0,
+        1,
+        1,
+        1.22,
+      )
+    if (a.number === 11)
+      orb(this.head, a.hair, 0.016, 0.119, -0.021, 0.084, 0.058, 0.088).rotation.z = -0.32
+    this.bat = group(this.arms[1].hand)
+    racket(this.bat, a.number === 11 ? 0xff4733 : 0xffb237)
     const ink = graphic(160, 160, (ctx) => {
       ctx.fillStyle = a.number === 11 ? '#21222f' : '#fff8e9'
       ctx.textAlign = 'center'
@@ -221,92 +201,6 @@ export class Athlete {
     })
     const patch = decal(body, badge, -0.095, 0.418, -0.12, 0.067, 0.077)
     patch.rotation.y = PI + 0.32
-    this.arms = []
-    this.legs = []
-    for (const s of [-1, 1]) {
-      const arm = group(body, s * 0.208, 0.483, 0),
-        elbow = group(arm, 0, -0.307, 0),
-        hand = group(elbow, 0, -0.306, 0)
-      this.arms.push({ arm, elbow, hand })
-      orb(arm, shirt, 0, 0, 0, 0.081, 0.081, 0.09)
-      sculpt(arm, shirt, [
-        [-0.187, 0.079, 0.081],
-        [-0.036, 0.083, 0.092],
-        [0.018, 0.079, 0.083],
-      ])
-      sculpt(arm, trim, [
-        [-0.192, 0.08, 0.082],
-        [-0.17, 0.08, 0.082],
-      ])
-      sculpt(arm, skin, [
-        [-0.327, 0.052, 0.052],
-        [-0.238, 0.059, 0.064],
-        [-0.166, 0.067, 0.069],
-        [-0.16, 0.001, 0.001],
-      ])
-      orb(elbow, skin, 0, 0, 0, 0.056, 0.058, 0.055)
-      sculpt(elbow, skin, [
-        [-0.289, 0.034, 0.036],
-        [-0.19, 0.044, 0.044],
-        [-0.087, 0.059, 0.059],
-        [0, 0.052, 0.053],
-      ])
-      sculpt(elbow, s === 1 ? trim : shorts, [
-        [-0.268, 0.041, 0.044],
-        [-0.214, 0.045, 0.045],
-      ])
-      orb(hand, skin, 0, 0, 0, 0.047, 0.065, 0.048)
-      orb(hand, skin, -s * 0.03, 0, -0.025, 0.026, 0.044, 0.027)
-      if (s === 1) {
-        this.bat = group(hand)
-        racket(this.bat, a.number === 11 ? 0xff4733 : 0xffb237)
-      }
-      const leg = group(this.hips, s * 0.092, 0.008, 0),
-        knee = group(leg, 0, -0.438, 0),
-        shoe = group(knee, 0, -0.41, 0)
-      this.legs.push({ leg, knee, shoe })
-      sculpt(leg, shorts, [
-        [-0.351, 0.089, 0.089],
-        [-0.19, 0.103, 0.114],
-        [0.013, 0.097, 0.118],
-        [0.056, 0.078, 0.087],
-      ])
-      sculpt(leg, trim, [
-        [-0.349, 0.09, 0.09],
-        [-0.33, 0.092, 0.095],
-      ])
-      sculpt(leg, skin, [
-        [-0.453, 0.062, 0.065],
-        [-0.32, 0.079, 0.079],
-      ])
-      orb(knee, skin, 0, 0, 0, 0.064, 0.062, 0.062)
-      sculpt(knee, skin, [
-        [-0.38, 0.039, 0.041],
-        [-0.213, 0.056, 0.062, 0.017],
-        [-0.105, 0.065, 0.068, 0.012],
-        [0, 0.06, 0.06],
-      ])
-      sculpt(knee, 0xfcf4da, [
-        [-0.427, 0.048, 0.049],
-        [-0.254, 0.056, 0.06, 0.014],
-      ])
-      sculpt(knee, shorts, [
-        [-0.285, 0.055, 0.059, 0.013],
-        [-0.267, 0.057, 0.061, 0.014],
-      ])
-      sculpt(shoe, 0xebece4, [
-        [-0.088, 0.069, 0.154, -0.058],
-        [-0.061, 0.072, 0.156, -0.058],
-        [-0.031, 0.068, 0.142, -0.058],
-        [0.019, 0.058, 0.091, -0.019],
-        [0.047, 0.051, 0.061],
-      ])
-      sculpt(shoe, shirt, [
-        [-0.091, 0.07, 0.155, -0.058],
-        [-0.073, 0.073, 0.158, -0.058],
-      ])
-      orb(shoe, shorts, 0, -0.013, -0.108, 0.056, 0.021, 0.044)
-    }
   }
   pose(p, t, preview = false) {
     const { root, body, head, hips } = this
@@ -314,7 +208,8 @@ export class Athlete {
       run = limit(Math.hypot(p.vx, p.vz) / 4, 0, 1),
       swing = Math.sin(p.step),
       up = p.jump
-    const bob = 0.012 * Math.sin(3 * t) + run * 0.055 * Math.abs(swing)
+    const landing = p.air > 0 && p.air < 0.14 ? 0.039 * Math.sin((PI * p.air) / 0.14) : 0
+    const bob = -landing + 0.012 * Math.sin(3 * t) + run * 0.055 * Math.abs(swing)
     const dive = p.dive ? Math.sin((PI * p.dive) / 0.75) : 0,
       win = p.mood > 0,
       lose = p.mood < 0
@@ -329,7 +224,9 @@ export class Athlete {
     hips.rotation.z = -(p.vx * s) * 0.04
     body.rotation.x =
       (preview ? 0.018 : -0.118) - run * 0.18 + (high ? 0.23 : -0.42) * hit - (lose ? 0.35 : 0)
+    const turn = limit(p.vx * s * 0.06, -0.34, 0.34)
     body.rotation.y =
+      -turn +
       (preview ? 0.31 : 0.11) +
       swing * run * 0.31 +
       (back ? -0.87 : 0.82) * hit -
@@ -341,9 +238,9 @@ export class Athlete {
         { leg, knee, shoe } = this.legs[j]
       let phase = swing * dir * run,
         stretch = up * (dir > 0 ? 1.23 : -0.72)
-      leg.rotation.x = 0.31 + phase * 0.77 + stretch - (lose ? 0.1 : 0)
+      leg.rotation.x = 0.31 + landing * 3.1 + phase * 0.77 + stretch - (lose ? 0.1 : 0)
       leg.rotation.z = dir * (0.122 + 0.095 * run) + phase * 0.14
-      knee.rotation.x = -0.53 - Math.max(0, -phase) * 0.86 - up * 0.74
+      knee.rotation.x = -0.53 - landing * 5.8 - Math.max(0, -phase) * 0.86 - up * 0.74
       shoe.rotation.x = -0.17 * (phase * run) - 0.05 - knee.rotation.x * 0.28
       const { arm, elbow, hand } = this.arms[j]
       let lift = 0.34 - phase * 0.67 + Math.sin(t * 3) * 0.07,

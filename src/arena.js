@@ -1,3 +1,5 @@
+import { makeCrowd } from './crowd.js'
+import { makeCampus } from './campus.js'
 import * as T from 'three'
 import { V, group, box, graphic, shape, panel, rod, decal, paint } from './model.js'
 const PI = Math.PI
@@ -235,7 +237,8 @@ export function makeArena(scene, lite) {
   }
   const sun = new T.DirectionalLight(0xffe1b4, 1.49)
   sun.position.set(2, 6, -5)
-  scene.add(new T.HemisphereLight(0xfff2df, 0xffbf94, 1.15), sun)
+  const sky = new T.HemisphereLight(0xfff2df, 0xffbf94, 1.15)
+  scene.add(sky, sun)
   const walls = group(world),
     seats = group(world)
   const map = graphic(1590, 1024, facade)
@@ -259,13 +262,29 @@ export function makeArena(scene, lite) {
     for (let i = -13; i <= 13; i++) {
       const x = i * 0.66
       box(seats, j % 2 ? 0x773830 : 0x1c3850, x, 0.49 + j * 0.35, z, 0.51, 0.51, 0.46)
-      if (r() < 0.64) {
-        box(seats, [0xa86644, 0x5e7372, 0x5a394c][j % 3], x, 0.92 + j * 0.35, z, 0.41, 0.56, 0.3)
-        box(seats, 0x98563d, x, 1.29 + j * 0.35, z, 0.235, 0.26, 0.24)
-      }
+      box(seats, j % 2 ? 0x99463a : 0x215781, x, 0.784 + j * 0.35, z - 0.19, 0.51, 0.54, 0.08)
     }
   }
-  panel(seats, sign, 0, 9, -15.5, 33, 14)
+  box(seats, 0x1f2c43, 0, 7, -15.51, 34, 11, 0.65)
+  for (let i = -8; i <= 8; i++) {
+    let x = i * 1.48
+    box(seats, 0x627595, x, 6.53, -15, 0.084, 8, 0.37)
+    box(seats, 0x33435e, x, 7.27, -9, 0.15, 0.28, 12)
+    if (i % 2 === 0) {
+      box(seats, 0x222130, x, 6.19, -12.5, 1.28, 0.68, 0.42)
+      for (let j = 0; j < 5; j++)
+        box(seats, paint(0xffffff, false), x + (j - 2) * 0.239, 6.19, -12.25, 0.17, 0.45, 0.078)
+      flare(seats, x, 6.17, -12.05, 0x90cfff, 4.45, 0.9)
+    }
+  }
+  for (let j = 0; j < 3; j++) box(seats, 0x98b2cc, 0, 4.02 + j * 0.18, -15, 32, 0.079, 0.1)
+  for (let s of [-1, 1]) {
+    box(seats, 0x17293e, s * 9.14, 4, 0, 0.3, 9, 30)
+    for (let i = 0; i < 12; i++) {
+      box(seats, 0x3d6185, s * 8.89, 3.55, i * 2 - 13, 0.25, 7, 0.08)
+      box(seats, paint(0xb8dcff, false), s * 8.66, 5.35, i * 2 - 13, 0.1, 0.062, 1.81)
+    }
+  }
   let label = panel(world, new T.MeshBasicMaterial(), 0, 3.51, -8.61, 6.22, 1.09)
   for (const s of [-1, 1]) box(world, 0x87583a, s * 3.08, 2, -8.69, 0.056, 4.03, 0.055)
   // Two tea stands at the street corners, lit behind the spectators.
@@ -301,40 +320,6 @@ export function makeArena(scene, lite) {
     flare(kiosk, 0, 2.29, 0.6, 0xffac49, 4, 0.59)
     for (let x of [-1.58, 1.58]) box(kiosk, 0x513125, x, 1.37, 0.39, 0.057, 2.56, 0.064)
   }
-  const crowd = group(world),
-    clothes = [0x83253c, 0xe4a137, 0x1d8498, 0x88505e, 0x253850, 0x37836e, 0xdee2d1]
-  const fans = []
-  for (let i = 0; i < 59; i++) {
-    let side = i % 2 ? 1 : -1,
-      front = i < 18,
-      sit = i % 4 === 1 || i % 4 === 0
-    let x = front ? (i - 8.5) * 0.754 : side * (4.06 + r() * 1.65),
-      z = front ? -7.6 - r() * 0.77 : -7.6 + Math.floor((i - 18) / 2) * 0.63
-    if (!front && Math.abs(z) < 0.85) continue
-    let fan = group(crowd, x, 0, z),
-      top = group(fan, 0, sit ? 0.5 : 0.92, 0)
-    fan.rotation.y = front ? 0 : -side * 1.27
-    fan.scale.setScalar(0.81 + 0.21 * r())
-    box(crowd, paint(0x1c1619, false), x, 0.002, z, 0.62, 0.003, 0.46)
-    if (sit) box(fan, 0x302136, 0, 0.216, 0, 0.45, 0.432, 0.37)
-    let tint = clothes[Math.floor(r() * clothes.length)]
-    box(top, tint, 0, 0.286, 0, 0.41, 0.62, 0.267)
-    box(top, 0xa06247, 0, 0.721, 0, 0.242, 0.27, 0.216)
-    box(top, 0x231b21, 0, 0.836, -0.014, 0.259, 0.139, 0.239)
-    for (let s of [-1, 1]) {
-      const arm = group(top, s * 0.225, 0.495, 0)
-      box(arm, tint, 0, -0.257, 0, 0.103, 0.555, 0.106)
-      arm.rotation.z = s * 0.17
-      arm.rotation.x = sit ? -0.87 : -0.24
-      if (i % 3 === 0) {
-        arm.userData.animated = true
-        fans.push({ arm, s, i })
-      }
-      box(fan, 0x252434, s * 0.105, sit ? 0.26 : 0.46, sit ? 0.285 : 0, 0.16, sit ? 0.495 : 0.93, 0.191)
-      if (sit) box(fan, 0x252434, s * 0.105, 0.465, 0.15, 0.16, 0.155, 0.44)
-    }
-  }
-  // Sit and stand in small groups around the sidelines.
   const bulbs = [],
     colors = []
   for (let n = 0; n < 5; n++) {
@@ -386,25 +371,62 @@ export function makeArena(scene, lite) {
     }),
   )
   world.add(specks)
-  batch(crowd)
+  const campus = makeCampus(scene, r, lite)
+  batch(campus)
+  // Only static geometry enters this depth pass. The players have separate
+  // articulated projected shadows that follow every swing on all devices.
+  sun.castShadow = true
+  sun.shadow.mapSize.set(2048, 2048)
+  Object.assign(sun.shadow.camera, { left: -13, right: 13, bottom: -13, top: 13, near: 0.3, far: 64 })
+  sun.shadow.camera.updateProjectionMatrix()
+  sun.shadow.normalBias = 0.028
+  sun.shadow.bias = -0.0003
+  campus.traverse((m) => {
+    if (!m.isMesh || m.material.transparent) return
+    m.castShadow = m.geometry.type !== 'PlaneGeometry' || m.material.alphaTest > 0
+    m.receiveShadow = true
+  })
   batch(seats)
   batch(walls)
   if (lite) {
     const replace = new Map()
-    world.traverse((m) => {
+    scene.traverse((m) => {
+      if (m.material?.map) m.material.map.anisotropy = 1
       if (m.material?.isMeshStandardMaterial) {
         if (!replace.has(m.material))
-          replace.set(m.material, new T.MeshLambertMaterial({ color: m.material.color }))
+          replace.set(
+            m.material,
+            new T.MeshLambertMaterial({ color: m.material.color, map: m.material.map }),
+          )
         m.material = replace.get(m.material)
       }
     })
   }
   scene.background = new T.Color(0x141520)
   scene.fog = new T.Fog(0x2b2631, 14, 34)
+  const audience = makeCrowd(scene, rand(149), lite)
   let current = ''
   function set(arena, bn) {
     if (current === arena + '-' + bn) return
     current = arena + '-' + bn
+    const day = arena === 3
+    world.visible = !day
+    campus.visible = day
+    scene.background.setHex(day ? 0x9dccf9 : 0x141520)
+    sky.color.setHex(day ? 0xcfe6ff : 0xfff2df)
+    sky.groundColor.setHex(day ? 0xdbbe98 : 0xffbf94)
+    sky.intensity = day ? 1.8 : 1.15
+    sun.color.setHex(day ? 0xfff0d9 : 0xffe1b4)
+    sun.intensity = day ? 2.03 : 1.49
+    sun.castShadow = day
+    if (day) {
+      sun.position.set(14, 20, 8)
+      scene.fog.color.setHex(0xcdddf3)
+      scene.fog.near = 18
+      scene.fog.far = 60
+      return
+    }
+    sun.position.set(2, 6, -5)
     walls.visible = arena !== 1
     seats.visible = arena === 1
     label.material.map?.dispose()
@@ -418,11 +440,9 @@ export function makeArena(scene, lite) {
   }
   return {
     set,
-    update(t, cheer) {
+    update(t, game, venue) {
+      audience(t, game, venue)
       specks.position.y = Math.sin(t * 0.48) * 0.42
-      for (let { arm, s, i } of fans)
-        arm.rotation.z =
-          s * (0.23 + (cheer ? 2.1 + 0.46 * Math.sin(i + 9 * t) : 0.14 * Math.sin(t * 2 + i)))
       lights.forEach((l, i) => (l.material.opacity = 1.29 + Math.sin(t * 6 + i) * 0.04))
     },
   }

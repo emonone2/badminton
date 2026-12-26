@@ -130,27 +130,31 @@ export class Rally {
   constructor(options, emit) {
     this.emit = emit
     this.opt = options
-    this.score = new Score(options.quick)
+    this.online = !!options.online
+    this.score = new Score(!this.online && options.quick)
     this.players = [player(1, options.player), player(-1, options.rival)]
     this.level = options.level
     this.pos = { x: 0, y: 0, z: 0 }
     this.phase = 'count'
     this.timer = 3
     this.clock = 0
-    this.reset()
+    this.reset(true)
   }
-  reset() {
+  reset(initial = false) {
     this.hits = 0
     this.flight = null
     this.request = null
     this.last = ''
     this.winner = null
+    this.reason = this.outcome = null
     this.receiver = this.score.server
     const even = this.score.points[this.receiver] % 2 === 0 ? 1 : -1
     this.players.forEach((p, i) => {
+      // Humans keep their court position across rallies, even after losing serve.
+      const place = initial || (i === 1 && !this.online)
       Object.assign(p, player(p.side, p.id), {
-        x: p.side * even * 0.92,
-        z: p.side * (i === this.receiver ? 2.73 : 3.97),
+        x: place ? p.side * even * 0.92 : p.x,
+        z: place ? p.side * (i === this.receiver ? 2.73 : 3.97) : p.z,
       })
     })
     this.hold()
@@ -159,16 +163,17 @@ export class Rally {
     let p = this.players[this.receiver]
     this.pos = { x: p.x - 0.23 * p.side, y: 1.06, z: p.z - 0.32 * p.side }
   }
-  action(shot) {
+  action(shot, i = 0) {
+    if (i !== 0 && (!this.online || i !== 1)) return
     if (this.phase !== 'play' && this.phase !== 'serve') return
-    const p = this.players[0]
+    const p = this.players[i]
     if (shot === 'jump') {
       if (this.phase === 'play' && p.air === 0 && !p.dive) this.jump(p)
       return
     }
-    if (this.receiver !== 0) return
+    if (this.receiver !== i) return
     if (this.phase === 'serve') {
-      this.strike(0, shot)
+      this.strike(i, shot)
       return
     }
     if (shot === 'dive') {
@@ -191,6 +196,7 @@ export class Rally {
       serve = this.phase === 'serve'
     const h = this.pos.y,
       level = this.level
+    const bot = i === 1 && !this.online
     const rand = Math.random
     let x,
       z,
@@ -203,19 +209,19 @@ export class Rally {
       duration = shot === 'drop' ? 1.13 : 1.78
       shot = 'serve'
     } else {
-      const aim = this.input?.x || 0
-      const precise = !i && this.request?.life > 0.72 && h > 1.25
+      const aim = this.inputs?.[i]?.x || 0
+      const precise = !bot && this.request?.life > 0.72 && h > 1.25
       let sign = rand() < 0.5 ? -1 : 1
-      if (i === 0) {
+      if (!bot) {
         if (Math.abs(aim) > 0.22) sign = Math.sign(aim)
-        else sign = op.x > 0 ? -1 : 1
+        else sign = op.x ? -Math.sign(op.x) : -s
       } else if (rand() < 0.34 + 0.19 * level) sign = op.x > 0 ? -1 : 1
-      x = sign * (1.34 + rand() * 0.86 + (i ? level * 0.107 : Math.abs(aim) * 0.29))
+      x = sign * (1.34 + rand() * 0.86 + (bot ? level * 0.107 : Math.abs(aim) * 0.29))
       z = 5.3 + rand() * 0.94
       duration = 1.63 + rand() * 0.19
       if (shot === 'smash') {
         z = 3.7 + rand() * 1.87
-        duration = 0.79 - 0.0024 * (a.power - 55) - (jumping ? 0.105 : 0) + (i ? 0.115 - 0.04 * level : 0)
+        duration = 0.79 - 0.0024 * (a.power - 55) - (jumping ? 0.105 : 0) + (bot ? 0.115 - 0.04 * level : 0)
         if (precise) x = sign * 2.45
         if (h < 1.03 && Math.abs(this.pos.z) < 3.8) netFault = true
       } else if (shot === 'drop') {
@@ -226,14 +232,14 @@ export class Rally {
         duration = 1.57
         z = 3.4
       }
-      if (i && rand() < 0.11 - 0.033 * level) {
+      if (bot && rand() < 0.11 - 0.033 * level) {
         if (rand() < 0.5) x = sign * 2.96
         else {
           duration = 0.36
           netFault = true
         }
       }
-      if (!i && h < 0.45 && shot !== 'dive') x += sign * (1.45 - a.control * 0.009)
+      if (!bot && h < 0.45 && shot !== 'dive') x += sign * (1.45 - a.control * 0.009)
     }
     p.hitAge = 0
     p.shot = shot
@@ -248,18 +254,20 @@ export class Rally {
     this.request = null
     this.flight = new Flight(this.pos, x, -s * z, duration, shot, netFault)
     this.receiver = 1 - i
+    this.emit('hit', { shot, i, jumping })
+    if (this.online) return
     const f = this.flight
     this.aiTime = f.contact(1.85)
-    this.chaseTime = f.contact(1.54)
     this.aiDelay = [0.42, 0.31, 0.21, 0.135][level] + rand() * 0.09
     const pressure = shot === 'smash' ? (jumping ? 0.15 : 0.085) : shot === 'drop' ? 0.076 : 0
     const fatigue = limit((this.hits - 4) * 0.021, 0, 0.23)
     this.aiMiss = rand() < [0.2, 0.105, 0.055, 0.018][level] + pressure + fatigue && this.hits > 2
     this.aiShot =
       shot === 'dive' || rand() < 0.16 + 0.079 * level ? 'smash' : rand() < 0.32 ? 'drop' : 'clear'
-    this.emit('hit', { shot, i, jumping })
   }
   point(winner, reason) {
+    this.reason = reason
+    this.request = null
     this.winner = winner
     this.phase = 'point'
     this.timer = 2.05
@@ -274,7 +282,7 @@ export class Rally {
   }
   move(p, dx, dz, dt, speed) {
     let len = Math.max(1, Math.hypot(dx, dz)),
-      k = 1 - Math.exp(-dt * 15)
+      k = p.side === -1 && !this.online ? 1 - Math.exp(-dt * 15) : 1
     p.vx = mix(p.vx, (dx / len) * speed, k)
     p.vz = mix(p.vz, (dz / len) * speed, k)
     p.x = limit(p.x + p.vx * dt, -3.03, 3.03)
@@ -284,10 +292,10 @@ export class Rally {
     if (!p.air && !p.dive && Math.floor(prev / Math.PI) !== Math.floor(p.step / Math.PI))
       this.emit('step', p.side)
   }
-  update(dt, input) {
+  update(dt, input, other = { x: 0, z: 0 }) {
     this.clock += dt
-    this.input = input
-    const [u, b] = this.players
+    this.inputs = [input, other]
+    const b = this.players[1]
     for (const p of this.players) {
       p.hitAge += dt
       p.rest = Math.max(0, p.rest - dt)
@@ -317,48 +325,41 @@ export class Rally {
       }
       return
     }
+    for (let i = 0; i < (this.online ? 2 : 1); i++) {
+      const p = this.players[i],
+        axis = this.inputs[i]
+      const speed = p.dive > 0.37 ? 7.25 : p.dive ? 1.2 : 4.38 + 0.021 * athletes[p.id].speed
+      this.move(p, axis.x, axis.z, dt, speed)
+    }
     if (this.phase === 'serve') {
+      this.hold()
       this.timer -= dt
-      if (this.receiver === 1 && this.timer <= 0) this.strike(1, 'clear')
+      if (!this.online && this.receiver === 1 && this.timer <= 0) this.strike(1, 'clear')
       return
     }
     const f = this.flight,
-      ai = this.receiver === 1
+      ai = !this.online && this.receiver === 1
     f.t = Math.min(f.time, f.t + dt)
     this.pos = f.at(f.t)
-    const a = athletes[u.id]
-    let dx = input.x,
-      dz = input.z
-    if (!ai && (u.dive || (this.opt.assist && Math.hypot(dx, dz) < 0.08))) {
-      const goal = f.at(Math.max(f.t, this.chaseTime))
-      dx = (goal.x - u.x - 0.21) * 3
-      dz = (goal.z - u.z + 0.26) * 3
+    if (!this.online) {
+      let tx = 0,
+        tz = -3.32
+      if (ai && f.t > this.aiDelay) {
+        const q = f.at(Math.max(f.t, this.aiTime))
+        tx = q.x + 0.2
+        tz = q.z - 0.31
+        if (this.aiMiss) tx += tx > 0 ? -2.65 : 2.65
+        if (
+          this.aiShot === 'smash' &&
+          f.t > this.aiTime - 0.19 &&
+          f.t < this.aiTime &&
+          b.air === 0 &&
+          this.level > 1
+        )
+          this.jump(b)
+      }
+      this.move(b, (tx - b.x) * 3.8, (tz - b.z) * 3.8, dt, [3.35, 4.25, 5.35, 6.2][this.level])
     }
-    const defending = !ai && f.kind === 'smash'
-    this.move(
-      u,
-      dx,
-      dz,
-      dt,
-      u.dive > 0.37 ? 7.25 : u.dive ? 1.2 : (defending && this.opt.assist ? 3.15 : 3.97) + 0.021 * a.speed,
-    )
-    let tx = 0,
-      tz = -3.32
-    if (ai && f.t > this.aiDelay) {
-      const q = f.at(Math.max(f.t, this.aiTime))
-      tx = q.x + 0.2
-      tz = q.z - 0.31
-      if (this.aiMiss) tx += tx > 0 ? -2.65 : 2.65
-      if (
-        this.aiShot === 'smash' &&
-        f.t > this.aiTime - 0.19 &&
-        f.t < this.aiTime &&
-        b.air === 0 &&
-        this.level > 1
-      )
-        this.jump(b)
-    }
-    this.move(b, (tx - b.x) * 3.8, (tz - b.z) * 3.8, dt, [3.35, 4.25, 5.35, 6.2][this.level])
     if (!f.crossed && f.t >= f.netTime()) {
       if (f.at(f.netTime()).y <= 1.55) {
         this.point(this.receiver, 'net')
@@ -375,7 +376,7 @@ export class Rally {
       if (this.request.life <= 0) this.request = null
     }
     if (!f.crossed || Math.abs(this.pos.z) < 0.26) return
-    let p = ai ? b : u,
+    const p = this.players[this.receiver],
       dist = distance(this.pos, p),
       height = this.pos.y - p.jump
     if (ai || this.request) {
@@ -393,14 +394,14 @@ export class Rally {
     } else if (this.request) {
       const shot = this.request.shot,
         dive = shot === 'dive'
-      const radius = dive ? 1.85 : 1.003 + a.control * 0.003
+      const radius = dive ? 1.85 : 1.003 + athletes[p.id].control * 0.003
       if (
         dist < radius &&
         height > (dive ? 0.06 : 0.2) &&
         height < (dive ? 1.26 : 2.39) &&
-        this.pos.z < u.z + 0.58
+        (this.pos.z - p.z) * p.side < 0.58
       ) {
-        this.strike(0, shot)
+        this.strike(this.receiver, shot)
       }
     }
   }

@@ -55,7 +55,7 @@ test('encouragement waits for a long opponent return and is rate limited', () =>
   assert.deepEqual(log, ['court', 'smashIt'])
   sound.hit({ shot: 'clear', i: 0 }, 1, 1.75)
   sound.hit({ shot: 'smash', i: 1 }, 2, 0.7)
-  assert.deepEqual(log.slice(2), ['clear', 'hardReply'])
+  assert.deepEqual(log.slice(2), ['clear', 'hardReply', 'clap'])
   for (let n = 0; n < 7; n++) {
     sound.hit({ shot: 'clear', i: 1 }, 2, 1.72)
     sound.ctx.currentTime += 2

@@ -241,6 +241,7 @@ export class Sound {
   }
   hit(d, hits, flightTime) {
     this.sample('hit', racketCue(d), 0, d.i ? 0.86 : 1)
+    if (d.shot === 'smash' && this.allowed('smashCrowd', 1.35)) this.sample('fans', 'clap', 0.06, 0.48)
     // Encouragement is only useful while the human can prepare a return.
     if (d.i === 1 && flightTime > 1.4 && (hits === 1 || hits === 2 || hits % 6 === 0)) {
       const count = this.opportunities++

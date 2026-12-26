@@ -8,12 +8,15 @@
     "start": "npm run build && node server.mjs",
     "dev": "npm start",
     "test": "node --test",
-    "test:audio": "npm run build && node checks/audio.mjs"
+    "test:audio": "npm run build && node checks/audio.mjs",
+    "test:match": "node checks/match.mjs",
+    "test:online": "npm run build && node checks/online.mjs"
   },
   "dependencies": {
     "@fontsource/baloo-2": "5.2.6",
     "@fontsource/hind-siliguri": "5.2.6",
-    "three": "0.180.0"
+    "three": "0.180.0",
+    "ws": "8.23.4"
   },
   "devDependencies": {
     "esbuild": "0.25.12",

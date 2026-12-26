@@ -1,3 +1,5 @@
+import { loadRigs } from './model.js'
+import { Online } from './online.js'
 import { Rally, athletes } from './sport.js'
 import recording from './audio/badminton.mp3'
 import { Sound } from './sound.js'
@@ -11,8 +13,7 @@ const opt = {
   mode: 0,
   level: 1,
   player: 0,
-  arena: 0,
-  assist: true,
+  arena: 3,
   quality: 2,
   music: 24,
   effects: 80,
@@ -73,14 +74,170 @@ function card(select = false) {
   <div class="rank"><em>${rating >= 1250 ? 'Pro' : rating >= 1100 ? 'Ace' : 'Rookie'}</em>${num(rating)}</div></div>`
   return btn(select ? 'player-next' : 'profile', tr('Choose player', 'খেলোয়াড় বাছাই'), 'profile', inner)
 }
+let net = null,
+  onlineError = '',
+  serverURL = ''
+const onlineName = () => tr('Online Multiplayer', 'অনলাইন মাল্টিপ্লেয়ার')
+function lobby() {
+  const r = net?.room
+  const leave = btn('leave', tr('Back to menu', 'মেনুতে ফিরো'), 'secondary')
+  const headline = '<section class="dialog online"><h2>' + onlineName() + '</h2>'
+  if (!net) {
+    const errors = {
+      full: tr('This room is full.', 'রুম পূর্ণ।'),
+      missing: tr('Room not found. Check the code.', 'রুম পাওয়া যায়নি। কোড দেখো।'),
+      expired: tr('The room expired. Create another one.', 'রুমের সময় শেষ।'),
+      left: tr('Your opponent left the room.', 'প্রতিপক্ষ রুম ছেড়েছে।'),
+      hosting: tr(
+        'Open the Node.js game site or enter its HTTPS address below.',
+        'Node.js গেম সাইট খোলো অথবা নিচে সার্ভারের ঠিকানা দাও।',
+      ),
+      invalid: tr('Enter a six-digit room code.', 'ছয় অঙ্কের রুম কোড দাও।'),
+    }
+    const external =
+      location.protocol === 'file:' ||
+      location.hostname.endsWith('.github.io') ||
+      location.hostname.endsWith('githack.com') ||
+      onlineError === 'hosting' ||
+      serverURL
+    return (
+      headline +
+      '<p>' +
+      name(opt.player) +
+      ' · ' +
+      tr('Singles • Best of three', 'সিঙ্গেলস • তিন গেমের সেরা') +
+      '</p>' +
+      (onlineError ? '<p role="alert">' + (errors[onlineError] || errors.invalid) + '</p>' : '') +
+      (external
+        ? '<input id="endpoint" aria-label="Server URL" type="url" placeholder="https://…onrender.com">'
+        : '') +
+      btn('create', tr('Create room', 'রুম তৈরি করো'), 'primary') +
+      btn('quick', tr('Quick match', 'দ্রুত ম্যাচ'), 'secondary') +
+      '<div class="join"><input id="roomCode" aria-label="Room code" autocomplete="off" maxlength="16" placeholder="BADMINTON-…">' +
+      btn('join', tr('Join', 'যোগ দাও'), 'secondary') +
+      '</div>' +
+      leave +
+      '</section>'
+    )
+  }
+  if (!r) return headline + '<p>' + tr('Connecting…', 'সংযোগ হচ্ছে…') + '</p>' + leave + '</section>'
+  const both = r.seats.length === 2 && r.seats.every((s) => s.connected)
+  return (
+    headline +
+    (r.quick
+      ? '<p>' + tr('Finding opponent…', 'প্রতিপক্ষ খুঁজছি…') + '</p>'
+      : '<p class="roomcode">' +
+        r.code +
+        '</p>' +
+        btn('copy', tr('Copy code', 'কোড কপি করো'), 'smallLink')) +
+    r.seats
+      .map(
+        (p, i) =>
+          '<div class="seat"><strong>' +
+          name(p.id) +
+          (i === r.seat ? tr(' (You)', ' (তুমি)') : '') +
+          '</strong><span>' +
+          (!p.connected
+            ? tr('Offline', 'অফলাইন')
+            : p.ready
+              ? tr('Ready', 'প্রস্তুত')
+              : tr('Connected', 'সংযুক্ত')) +
+          '</span></div>',
+      )
+      .join('') +
+    (net.lost
+      ? '<p>' + tr('Reconnecting…', 'আবার সংযোগ হচ্ছে…') + '</p>'
+      : both && !r.seats[r.seat].ready
+        ? btn('ready', tr('Ready to start', 'খেলা শুরু করি'), 'primary')
+        : '<p>' + tr('Waiting for opponent…', 'প্রতিপক্ষের অপেক্ষায়…') + '</p>') +
+    leave +
+    '</section>'
+  )
+}
+function leaveOnline() {
+  net?.close()
+  net = null
+  round = 0
+  newGame()
+  audio.set('menu')
+}
+function netInfo() {
+  const el = $('#netInfo')
+  if (!el || !net?.room) return
+  const sec = Math.floor(game.clock)
+  el.textContent = net.lost
+    ? tr('Reconnecting…', 'পুনঃসংযোগ…')
+    : net.room.seats.some((p) => !p.connected)
+      ? tr('Opponent offline • Waiting 30s', 'প্রতিপক্ষ অফলাইন • ৩০ সেকেন্ড অপেক্ষা')
+      : net.blocked
+        ? tr('Match paused', 'খেলা স্থগিত')
+        : '● ' +
+          tr('Live', 'লাইভ') +
+          ' · ' +
+          net.ping +
+          ' ms · ' +
+          Math.floor(sec / 60) +
+          ':' +
+          String(sec % 60).padStart(2, '0')
+}
+function connect(type) {
+  const digits = $('#roomCode')
+    .value.trim()
+    .toUpperCase()
+    .replace(/^BADMINTON-/, '')
+  serverURL = $('#endpoint')?.value.trim() || ''
+  if (type === 'join' && !/^\d{6}$/.test(digits)) {
+    onlineError = 'invalid'
+    show('lobby')
+    return
+  }
+  onlineError = ''
+  const options = { type, code: 'BADMINTON-' + digits, id: opt.player, arena: opt.arena, url: serverURL }
+  const ui = {
+    room(r) {
+      if (!net.game) {
+        if (!r.playing) show('lobby')
+      } else {
+        if (net.blocked) clearInputs()
+        // A pause toggled while offline must not strand the local player.
+        if (!net.lost && screen === 'court' && r.seats[r.seat].paused)
+          net.send({ type: 'pause', value: false })
+        netInfo()
+      }
+    },
+    error(error) {
+      leaveOnline()
+      onlineError = error
+      show('lobby')
+    },
+    start(match) {
+      game = match
+      tutorial = true
+      audio.startMatch()
+      show('court')
+    },
+    event: onEvent,
+    refresh() {
+      if (screen === 'court') hudMessage()
+    },
+  }
+  net = new Online(options, ui)
+  show('lobby')
+}
+function action(shot) {
+  if (net) {
+    if (!net.blocked) net.send({ type: 'action', shot })
+  } else game.action(shot)
+}
+
 function home() {
   return `<section class="home"><h1>BADMINTON</h1>
-  <p class="tag">${tr('Winter mist, hot tea<br>and a night on court!', 'কুয়াশা, গরম চা আর<br>রাতের কোর্টে উত্তেজনা!')}</p>
+  <p class="tag">${opt.arena === 3 ? tr('Fazlul Huq Hall<br>Campus court', 'ফজলুল হক হল<br>ক্যাম্পাস কোর্ট') : tr('Winter mist, hot tea<br>and a night on court!', 'কুয়াশা, গরম চা আর<br>রাতের কোর্টে উত্তেজনা!')}</p>
   <div class="home-tools">${circle('settings', 'settings', tr('Settings', 'সেটিংস'))}${btn('language', tr('বাংলা', 'EN'), 'round')}</div>
   <div class="shotlist">${shots.map((s, i) => btn('help', moves()[i], '', artButton(s) + moves()[i])).join('')}</div>
   ${btn('setup', tr('Match setup', 'ম্যাচ সেটআপ'), 'mode', '<strong>' + modes()[opt.mode] + '</strong><small>' + subtitles()[opt.mode] + '</small>' + icon('cup'))}
   ${nav('mode', opt.mode, 3)}
-  <div class="you">${tr('You', 'তুমি')}</div>${card()}${btn('play', tr('Play', 'খেলো'), 'primary')}</section>`
+  ${btn('online', onlineName(), 'onlineBtn', '<i></i>' + onlineName())}${card()}${btn('play', tr('Play', 'খেলো'), 'primary')}</section>`
 }
 function choose(key, label, values) {
   return `<div class="setting"><label>${label}</label><div class="opts">${values.map((v, i) => btn('set-' + key + '-' + i, v, i === Number(opt[key]) ? 'chosen' : '')).join('')}</div></div>`
@@ -101,12 +258,7 @@ function setup() {
       choose(
         'arena',
         tr('Venue', 'কোর্ট'),
-        tr(['Old Dhaka', 'Arena', 'Midnight'], ['পুরান ঢাকা', 'অ্যারেনা', 'মধ্যরাত']),
-      ) +
-      choose(
-        'assist',
-        tr('Movement', 'চলাফেরা'),
-        tr(['Manual', 'Auto chase'], ['ম্যানুয়াল', 'অটো দৌড়']),
+        tr(['Dhaka', 'Arena', 'Night', 'Hall'], ['ঢাকা', 'অ্যারেনা', 'রাত', 'হল']),
       ) +
       '<p>' +
       subtitles()[opt.mode] +
@@ -180,8 +332,8 @@ function help() {
       ) +
       '</p><p>' +
       tr(
-        'Move and aim with the stick, WASD or arrows. Release to auto chase when enabled. Space jumps. Esc pauses.',
-        'জয়স্টিক, WASD বা তীরচিহ্ন দিয়ে নড়ো ও লক্ষ্য ঠিক করো। অটো দৌড় চালু থাকলে স্টিক ছেড়ে দাও। Space লাফ, Esc বিরতি।',
+        'Move and aim with the stick, WASD or arrows. Release to stop. Space jumps. Esc pauses.',
+        'জয়স্টিক, WASD বা তীরচিহ্ন দিয়ে নড়ো ও লক্ষ্য ঠিক করো। থামতে স্টিক ছেড়ে দাও। Space লাফ, Esc বিরতি।',
       ) +
       '</p>' +
       saveButton(),
@@ -209,7 +361,7 @@ function profile() {
 }
 function hud() {
   return `<div class="hud">${circle('mute', opt.mute ? 'mute' : 'sound', tr('Sound', 'শব্দ'))}${circle('pause', 'pause', tr('Pause', 'বিরতি'))}
-  <div id="score"></div><span id="rally"></span><div id="hint" role="status"></div>
+  ${net ? '<div id="netInfo"></div>' : ''}<div id="score"></div><span id="rally"></span><div id="hint" role="status"></div>
   <div id="stick"><div id="thumb"></div><kbd>W A S D</kbd></div>
   <button id="jump" data-shot="jump">${tr('Jump', 'লাফ')}<span class="space"> · Space</span></button>
   ${shots.map((s, i) => `<button id="${s}" class="action" aria-label="${moves()[i]}" data-shot="${s}">${artButton(s)}<kbd>${['J', 'L', 'K', 'I'][i]}</kbd></button>`).join('')}</div>`
@@ -239,8 +391,8 @@ function pause() {
     '<section class="dialog"><h2>' +
     tr('Paused', 'বিরতি') +
     '</h2><p>' +
-    modes()[opt.mode] +
-    (opt.mode === 0 ? ' • ' + tr('Round ', 'রাউন্ড ') + num(round + 1) : '') +
+    (net ? onlineName() : modes()[opt.mode]) +
+    (!net && opt.mode === 0 ? ' • ' + tr('Round ', 'রাউন্ড ') + num(round + 1) : '') +
     '</p>' +
     btn('resume', tr('Resume', 'চালিয়ে যাও'), 'primary') +
     btn('help', tr('How to play', 'কীভাবে খেলবে'), 'secondary') +
@@ -251,7 +403,7 @@ function pause() {
 }
 function result() {
   let win = game.winner === 0,
-    next = win && opt.mode === 0 && round < 2
+    next = !net && win && opt.mode === 0 && round < 2
   const bits = win
     ? '<div class="confetti">' +
       Array.from(
@@ -270,11 +422,11 @@ function result() {
       ? tr('Game over', 'তুমি হেরেছ')
       : next
         ? tr('Round won!', 'রাউন্ড জয়!')
-        : opt.mode === 0
+        : !net && opt.mode === 0
           ? tr('Champion!', 'চ্যাম্পিয়ন!')
           : tr('You win!', 'তুমি জিতেছ!')) +
     '</h2><p>' +
-    name(opt.player) +
+    name(game.players[0].id) +
     ' vs ' +
     name(game.players[1].id) +
     '</p><div class="results">' +
@@ -283,8 +435,8 @@ function result() {
       .join('') +
     '</div>' +
     btn(
-      next ? 'next' : 'play',
-      next ? tr('Next round', 'পরের রাউন্ড') : tr('Play again', 'আবার খেলো'),
+      net ? 'online' : next ? 'next' : 'play',
+      net ? onlineName() : next ? tr('Next round', 'পরের রাউন্ড') : tr('Play again', 'আবার খেলো'),
       'primary',
     ) +
     btn('home', tr('Main menu', 'মূল মেনু'), 'secondary') +
@@ -302,13 +454,7 @@ function hudMessage() {
       )
       break
     case 'play':
-      hint(
-        !game.receiver && tutorial
-          ? opt.assist
-            ? tr('Press a shot to return', 'ফেরাতে শট চাপো')
-            : tr('Move to the ring and hit', 'নীল বৃত্তে গিয়ে মারো')
-          : '',
-      )
+      hint(!game.receiver && tutorial ? tr('Move to the ring and hit', 'নীল বৃত্তে গিয়ে মারো') : '')
       break
     case 'point':
       hint(pointText(), true)
@@ -355,8 +501,8 @@ function countdown() {
       '<span class="count">' +
         num(n) +
         '</span><small>' +
-        modes()[opt.mode] +
-        (opt.mode === 0 ? ' • ' + tr('Round ', 'রাউন্ড ') + num(round + 1) : '') +
+        (net ? onlineName() : modes()[opt.mode]) +
+        (!net && opt.mode === 0 ? ' • ' + tr('Round ', 'রাউন্ড ') + num(round + 1) : '') +
         '</small>',
       true,
     )
@@ -365,7 +511,7 @@ function countdown() {
 function onEvent(event, d) {
   if (event === 'hit') {
     if (d.i === 0 && d.shot !== 'serve') tutorial = false
-    audio.hit(d, game.hits, game.flight.time)
+    audio.hit(d, game.hits, game.flight?.time ?? 0)
     hudMessage()
   } else if (event === 'serve') {
     hudMessage()
@@ -377,7 +523,7 @@ function onEvent(event, d) {
   } else if (event === 'end') {
     const win = game.winner === 0
     opt[win ? 'wins' : 'losses']++
-    if (win && round === 2 && opt.mode === 0) opt.titles++
+    if (!net && win && round === 2 && opt.mode === 0) opt.titles++
     persist()
     audio.finish(win)
     show('result')
@@ -399,6 +545,7 @@ function controls() {
   let len = Math.max(1, Math.hypot(input.x, input.z))
   input.x /= len
   input.z /= len
+  if (net && screen === 'court') net.move(input)
   if ($('#thumb')) $('#thumb').style.transform = 'translate(' + input.x * 38 + 'px,' + input.z * 38 + 'px)'
 }
 function clearInputs() {
@@ -414,7 +561,8 @@ function show(s) {
   screen = s
   document.documentElement.lang = opt.bn ? 'bn' : 'en'
   document.body.className = ['court', 'pause', 'result'].includes(s) ? '' : 'menu'
-  ui.innerHTML = { home, profile, settings, setup, help, pause, result, court: hud }[s]()
+  ui.innerHTML = { home, lobby, profile, settings, setup, help, pause, result, court: hud }[s]()
+  if ($('#endpoint')) $('#endpoint').value = serverURL
   if (s === 'court') {
     previousCount = 0
     hudMessage()
@@ -425,7 +573,7 @@ function newGame(playing = false) {
     {
       player: opt.player,
       rival: (opt.player + 1 + round) % 4,
-      assist: opt.assist,
+
       quick: opt.mode === 1,
       level: Math.min(3, opt.level + round),
     },
@@ -439,6 +587,25 @@ function newGame(playing = false) {
 }
 function activate(action) {
   audio.begin()
+  if (action === 'online' || action === 'leave' || (net && action === 'home')) {
+    leaveOnline()
+    onlineError = ''
+    show(action === 'online' ? 'lobby' : 'home')
+    return
+  }
+  if (['create', 'quick', 'join'].includes(action)) return connect(action)
+  if (action === 'ready') return net.send({ type: 'ready' })
+  if (action === 'copy') {
+    const el = $('[data-do="copy"]')
+    navigator.clipboard
+      ?.writeText(net.room.code)
+      .then(() => (el.textContent = tr('Copied', 'কপি হয়েছে')))
+      .catch(() => (el.textContent = net.room.code))
+    if (!navigator.clipboard) el.textContent = net.room.code
+    return
+  }
+  if (net && (action === 'pause' || action === 'resume'))
+    net.send({ type: 'pause', value: action === 'pause' })
   if (action === 'pause' || action === 'resume') audio.set(action === 'pause' ? 'menu' : 'court')
   if (action === 'mute') {
     opt.mute = !opt.mute
@@ -495,7 +662,7 @@ ui.addEventListener('click', (e) => {
   const a = e.target.closest('[data-do]')
   if (a) activate(a.dataset.do)
   else if (e.detail === 0 && e.target.closest('[data-shot]'))
-    game.action(e.target.closest('[data-shot]').dataset.shot)
+    action(e.target.closest('[data-shot]').dataset.shot)
 })
 ui.addEventListener('input', (e) => {
   const el = e.target
@@ -531,8 +698,9 @@ ui.addEventListener('pointerdown', (e) => {
     pointers.set(e.pointerId, b)
     b.classList.add('pressed')
     const hits = game.hits
-    game.action(b.dataset.shot)
-    if (hits === game.hits && b.dataset.shot !== 'jump' && b.dataset.shot !== 'dive') audio.play('tap')
+    action(b.dataset.shot)
+    if (!net && hits === game.hits && b.dataset.shot !== 'jump' && b.dataset.shot !== 'dive')
+      audio.play('tap')
   }
 })
 ui.addEventListener('pointermove', moveStick)
@@ -550,7 +718,8 @@ const bindings = { KeyJ: 'clear', KeyL: 'drop', KeyK: 'smash', KeyI: 'dive', Spa
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return
   if (e.code === 'Escape') {
-    if (screen === 'court') activate('pause')
+    if (screen === 'lobby') activate('leave')
+    else if (screen === 'court') activate('pause')
     else if (screen === 'pause') activate('resume')
     else if (!['result', 'home'].includes(screen)) activate('close')
     return
@@ -561,7 +730,7 @@ window.addEventListener('keydown', (e) => {
   if (bindings[e.code]) {
     const id = bindings[e.code]
     $('#' + id)?.classList.add('pressed')
-    game.action(id)
+    action(id)
   } else {
     keys.add(e.code)
     controls()
@@ -573,7 +742,7 @@ window.addEventListener('keyup', (e) => {
   if (screen === 'court' && bindings[e.code]) $('#' + bindings[e.code])?.classList.remove('pressed')
 })
 function suspend() {
-  if (screen === 'court') activate('pause')
+  if (!net && screen === 'court') activate('pause')
   clearInputs()
 }
 window.addEventListener('blur', suspend)
@@ -597,7 +766,11 @@ function frame(ms) {
   lastFrame = ms
   initialTime += dt
   if (court) {
-    for (let left = dt; left > 0; left -= 1 / 120) game.update(Math.min(1 / 120, left), input)
+    if (net) {
+      net.move(input)
+      net.render(dt)
+      netInfo()
+    } else for (let left = dt; left > 0; left -= 1 / 120) game.update(Math.min(1 / 120, left), input)
     if (game.phase === 'count') countdown()
     const active = game.request?.shot
     if (screen === 'court') {
@@ -605,11 +778,18 @@ function frame(ms) {
       $('#dive').classList.toggle('recover', game.players[0].rest > 0 && active !== 'dive')
     }
   }
-  view.draw(game, opt, initialTime, dt, document.body.className === 'menu')
+  view.draw(
+    game,
+    net?.game ? { ...opt, arena: net.room.arena } : opt,
+    initialTime,
+    dt,
+    document.body.className === 'menu',
+  )
 }
 async function start() {
   await document.fonts.ready
   await Promise.all([
+    loadRigs(),
     document.fonts.load('700 30px Game', 'কোর্ট'),
     document.fonts.load('800 40px Game', 'BADMINTON'),
   ])

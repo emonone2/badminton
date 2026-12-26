@@ -23,7 +23,7 @@ for (const [face, range, weights] of [
 }
 const js = await build({
   entryPoints: ['src/main.js'],
-  loader: { '.mp3': 'binary' },
+  loader: { '.mp3': 'binary', '.glb': 'binary' },
   bundle: true,
   minify: true,
   write: false,

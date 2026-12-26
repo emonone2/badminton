@@ -11,7 +11,9 @@ function optimize(avatar) {
     ? new T.MeshLambertMaterial({ vertexColors: true })
     : new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.76 })
   function merge(g) {
-    const part = g.children.filter((m) => m.isMesh && m.material.isMeshStandardMaterial)
+    const part = g.children.filter(
+      (m) => m.isMesh && m.material.isMeshStandardMaterial && !m.material.vertexColors,
+    )
     if (part.length > 1) {
       let geos = part.map((m) => {
         m.updateMatrix()
@@ -27,9 +29,14 @@ function optimize(avatar) {
       g.add(new T.Mesh(mergeGeometries(geos), mat))
       geos.forEach((m) => m.dispose())
     }
-    g.children.filter((child) => child.isGroup).forEach(merge)
+    g.children.filter((child) => child.children.length).forEach(merge)
   }
   merge(avatar.root)
+  if (lite) {
+    avatar.root.traverse((m) => {
+      if (m.material?.vertexColors) m.material = mat
+    })
+  }
   return avatar
 }
 function shadows(scene) {
@@ -46,12 +53,15 @@ function shadows(scene) {
   m.rotation.x = -PI / 2
   m.renderOrder = -2
   c.setTransform(32, 0, 0, 32, 256, 256)
+  let daylight = false
   const project = (bone, side) => {
     bone.getWorldPosition(world)
+    if (daylight) return [world.x - 0.7 * world.y, world.z - 0.4 * world.y]
     const f = world.y / Math.max(0.42, 2.95 - world.y)
     return [world.x + (world.x - side * 3.74) * f, world.z * (1 + f)]
   }
-  return (models, pos) => {
+  return (models, pos, day) => {
+    daylight = day
     target.clearRect(-8, -8, 16, 16)
     target.fillStyle = '#1b0d15'
     c.lineCap = 'round'
@@ -63,7 +73,7 @@ function shadows(scene) {
       target.beginPath()
       target.ellipse(x, z, 0.38, 0.16, 0, 0, 7)
       target.fill()
-      for (const s of [-1, 1]) {
+      for (const s of daylight ? [1] : [-1, 1]) {
         const line = (width, ...bones) => {
           c.beginPath()
           c.lineWidth = width
@@ -72,9 +82,11 @@ function shadows(scene) {
         }
         c.clearRect(-8, -8, 16, 16)
         c.globalAlpha = 1
-        line(0.37, a.hips, a.head)
+        line(0.28, a.hips, a.arms[0].arm)
+        line(0.28, a.hips, a.arms[1].arm)
+        line(0.13, a.hips, a.head)
         c.beginPath()
-        c.arc(...project(a.head, s), 0.32, 0, 7)
+        c.arc(...project(a.head, s), 0.145, 0, 7)
         c.fill()
         for (let { leg, knee, shoe } of a.legs) line(0.16, leg, knee, shoe)
         for (let { arm, elbow, hand } of a.arms) line(0.18, arm, elbow, hand)
@@ -171,10 +183,13 @@ function portrait() {
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(30, 2 / 3, 0.075, 12)
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true })
+  const gl = renderer.getContext(),
+    debug = gl.getExtension('WEBGL_debug_renderer_info')
+  lite = !!debug && /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
   renderer.setSize(300, 450, false)
   const all = []
-  cam.position.set(0, 1.5, -2.55)
-  cam.lookAt(0, 1.35, 0)
+  cam.position.set(0, 1.55, -2.16)
+  cam.lookAt(0, 1.39, 0)
   scene.add(new T.HemisphereLight(0xffefe2, 0xdeb3a2, 1.5))
   for (const [x, y, z, color, int] of [
     [-2, 2, -3, 0xffddbc, 2.05],
@@ -192,7 +207,7 @@ function portrait() {
     if (!all[id]) all[id] = optimize(new Athlete(scene, athletes[id]))
     all.forEach((p, i) => (p.root.visible = i === id))
     const p = all[id]
-    p.pose({ x: -0.105, z: 0, side: 1, vx: 0, vz: 0, hitAge: 5, step: 0, jump: 0 }, t, true)
+    p.pose({ x: -0.085, z: 0, side: 1, vx: 0, vz: 0, hitAge: 5, step: 0, jump: 0 }, t, true)
     renderer.render(scene, cam)
     const c = canvas.getContext('2d')
     c.clearRect(0, 0, 300, 450)
@@ -204,22 +219,21 @@ export class View {
   constructor() {
     const scene = (this.scene = new T.Scene()),
       cam = (this.cam = new T.PerspectiveCamera(51, 1, 0.15, 65))
+    this.portrait = portrait()
     const canvas = document.createElement('canvas')
     const context = canvas.getContext('webgl2', {
-      antialias: true,
+      antialias: !lite,
       alpha: false,
       powerPreference: 'high-performance',
     })
     if (!context) throw new Error('WebGL 2 is required')
-    const debug = context.getExtension('WEBGL_debug_renderer_info')
-    lite = debug && /swiftshader|llvmpipe/i.test(context.getParameter(debug.UNMASKED_RENDERER_WEBGL))
     this.r = new T.WebGLRenderer({ canvas, context, alpha: false })
     document.querySelector('#stage').appendChild(this.r.domElement)
     this.arena = makeArena(scene, lite)
     this.models = []
     this.shade = shadows(scene)
     this.bird = shuttle(scene)
-    this.portrait = portrait()
+    this.r.shadowMap.type = T.PCFSoftShadowMap
     this.focus = 0
     this.follow = 0
     this.zoom = 0
@@ -228,6 +242,10 @@ export class View {
   }
   resize(q) {
     this.q = q
+    this.background = null
+    this.r.shadowMap.enabled = !lite && q >= 2
+    this.r.shadowMap.autoUpdate = false
+    this.r.shadowMap.needsUpdate = true
     let w = innerWidth,
       h = innerHeight
     this.cam.aspect = w / h
@@ -236,7 +254,7 @@ export class View {
         devicePixelRatio,
         [650, 910, 1290, 1700][q] / h,
         2050 / w,
-        lite ? Math.sqrt(340000 / (w * h)) : Infinity,
+        lite ? Math.sqrt([156000, 215000, 292000, 464000][q] / (w * h)) : Infinity,
       ),
     )
     this.r.setSize(w, h, false)
@@ -244,10 +262,21 @@ export class View {
   }
   draw(game, opt, t, dt, menu) {
     const { scene, cam, r } = this
+    const key = [opt.arena, opt.bn, opt.player].join('-')
+    if (lite && menu && key === this.background) {
+      const canvas = document.querySelector('#portrait')
+      if (canvas && !canvas.dataset.loaded) this.portrait(canvas, opt.player, t)
+      return
+    }
+    this.background = menu ? key : null
+    if (this.activeArena !== opt.arena) {
+      this.activeArena = opt.arena
+      r.shadowMap.needsUpdate = true
+    }
     this.arena.set(opt.arena, opt.bn)
-    this.arena.update(t, game.phase === 'point')
+    this.arena.update(t, game, opt.arena)
     this.models.forEach((m) => (m.root.visible = false))
-    let active = game.players.map((p) => {
+    const active = game.players.map((p) => {
       let id = p.id
       if (!this.models[id]) this.models[id] = optimize(new Athlete(scene, athletes[id]))
       const a = this.models[id]
@@ -256,7 +285,7 @@ export class View {
       a.root.updateMatrixWorld(true)
       return a
     })
-    this.shade(active, game.pos)
+    this.shade(active, game.pos, opt.arena === 3)
     this.bird(game)
     const p = game.players[0],
       smash = game.flight?.kind === 'smash'
