@@ -7,14 +7,16 @@
     "build": "node build.mjs",
     "start": "npm run build && node server.mjs",
     "dev": "npm start",
-    "test": "node --test"
+    "test": "node --test",
+    "test:audio": "npm run build && node checks/audio.mjs"
   },
   "dependencies": {
-    "three": "0.180.0",
     "@fontsource/baloo-2": "5.2.6",
-    "@fontsource/hind-siliguri": "5.2.6"
+    "@fontsource/hind-siliguri": "5.2.6",
+    "three": "0.180.0"
   },
   "devDependencies": {
-    "esbuild": "0.25.12"
+    "esbuild": "0.25.12",
+    "playwright": "1.62.1"
   }
 }

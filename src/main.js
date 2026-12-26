@@ -1,4 +1,5 @@
 import { Rally, athletes } from './sport.js'
+import recording from './audio/badminton.mp3'
 import { Sound } from './sound.js'
 import { icon, shots, artButton } from './icons.js'
 import { View } from './view.js'
@@ -17,6 +18,7 @@ const opt = {
   effects: 80,
   crowd: 37,
   voice: 75,
+  deviceVoice: false,
   mute: false,
   wins: 0,
   losses: 0,
@@ -30,7 +32,7 @@ const persist = () => {
     localStorage.setItem('badminton1', JSON.stringify(opt))
   } catch {}
 }
-const audio = new Sound(opt)
+const audio = new Sound(opt, recording)
 const tr = (en, bn) => (opt.bn ? bn : en)
 const num = (n) => (opt.bn ? String(n).replace(/\d/g, (x) => '০১২৩৪৫৬৭৮৯'[x]) : String(n))
 const name = (i) => athletes[i].name[+opt.bn]
@@ -131,9 +133,12 @@ function settings() {
       ['music', 'effects', 'crowd', 'voice']
         .map(
           (id, i) =>
-            `<div class="setting volume"><label for="${id}">${tr(['Music', 'Effects', 'Crowd', 'Voice'], ['সংগীত', 'ইফেক্ট', 'দর্শক', 'কণ্ঠ'])[i]}<b>${num(opt[id])}</b></label><input id="${id}" type="range" value="${opt[id]}" min="0" max="100"></div>`,
+            `<div class="setting volume"><label for="${id}">${tr(['Music', 'Sound effects', 'Crowd', 'Voice'], ['সংগীত', 'সাউন্ড ইফেক্ট', 'দর্শক', 'কণ্ঠ'])[i]}<b>${num(opt[id])}</b></label><input id="${id}" type="range" value="${opt[id]}" min="0" max="100"></div>`,
         )
         .join('') +
+      (audio.english
+        ? `<div class="opts commentary">${btn('set-deviceVoice-0', 'বাংলা · MP3', !opt.deviceVoice ? 'chosen' : '')}${btn('set-deviceVoice-1', 'English · Device', opt.deviceVoice ? 'chosen' : '')}</div>`
+        : '') +
       saveButton(),
   )
 }
@@ -360,33 +365,21 @@ function countdown() {
 function onEvent(event, d) {
   if (event === 'hit') {
     if (d.i === 0 && d.shot !== 'serve') tutorial = false
-    audio.play('hit', d)
+    audio.hit(d, game.hits, game.flight.time)
     hudMessage()
   } else if (event === 'serve') {
     hudMessage()
-    if (game.score.points.every((n) => !n)) audio.say("Let's play!")
+    audio.serve(game.score.points.every((n) => !n))
   } else if (event === 'score') {
     game.reason = d.reason
     hudMessage()
-    audio.play('point', !d.winner)
-    if (d.reason === 'net') audio.play('net')
-    if (!d.winner)
-      audio.say(
-        d.last === 'jumpSmash'
-          ? 'Great smash!'
-          : game.hits > 5
-            ? 'Excellent!'
-            : game.hits > 2
-              ? 'Nice shot!'
-              : 'Point!',
-      )
+    audio.point(d, game.hits)
   } else if (event === 'end') {
     const win = game.winner === 0
     opt[win ? 'wins' : 'losses']++
     if (win && round === 2 && opt.mode === 0) opt.titles++
     persist()
-    audio.set(win ? 'win' : 'loss')
-    audio.say(win ? 'You win!' : 'Game over!')
+    audio.finish(win)
     show('result')
   } else audio.play(event, d)
 }
@@ -440,9 +433,8 @@ function newGame(playing = false) {
   )
   if (playing) {
     tutorial = true
-    audio.set('court')
+    audio.startMatch()
     show('court')
-    audio.say('Ready!')
   }
 }
 function activate(action) {
@@ -482,6 +474,10 @@ function activate(action) {
     const [, id, v] = action.split('-')
     opt[id] = typeof opt[id] === 'boolean' ? !!Number(v) : +v
     if (id === 'quality') view.resize(+v)
+    if (id === 'deviceVoice') {
+      audio.cancelVoice()
+      audio.preview('voice')
+    }
     audio.sync()
   } else if (action.includes('-')) {
     const [id, dir] = action.split('-')
@@ -510,6 +506,9 @@ ui.addEventListener('input', (e) => {
     persist()
   }
 })
+ui.addEventListener('change', (e) => {
+  if (e.target.type === 'range') audio.preview(e.target.id)
+})
 function moveStick(e) {
   if (e.pointerId !== stick) return
   const r = $('#stick').getBoundingClientRect()
@@ -531,8 +530,9 @@ ui.addEventListener('pointerdown', (e) => {
   } else {
     pointers.set(e.pointerId, b)
     b.classList.add('pressed')
+    const hits = game.hits
     game.action(b.dataset.shot)
-    audio.play('tap')
+    if (hits === game.hits && b.dataset.shot !== 'jump' && b.dataset.shot !== 'dive') audio.play('tap')
   }
 })
 ui.addEventListener('pointermove', moveStick)
@@ -579,7 +579,7 @@ function suspend() {
 window.addEventListener('blur', suspend)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) suspend()
-  audio.sync()
+  audio.visibility()
 })
 function resize() {
   let scale = Math.min(innerWidth / 360, innerHeight / 640)

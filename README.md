@@ -23,6 +23,10 @@ Open the bundled `dist/index.html` in a modern WebGL 2 browser. The separate `BA
 | Jump | Jump button | Space |
 | Pause / resume | Pause menu | Esc |
 
+## Sound
+
+Tap anywhere in the game to start audio. Settings has separate Music, Sound effects, Crowd and Voice levels. The game uses the supplied Bangla recording for match commentary, racket sounds and spectators. The existing music and movement effects fill the remaining roles. See [audio guide and cue map](AUDIO.md) for the recording analysis, controls and browser tests.
+
 ## Develop and deploy
 
 Use Node.js 22 or later and npm. No environment variables, account or backend are needed.
@@ -40,7 +44,7 @@ The server builds the standalone game then listens on port 3000 on all interface
 - `src/sport.js` runs rally state, analytical shuttle flight with gravity and drag, reach-based racket contacts, AI, service and scoring. The simulation uses steps no larger than 1/120 s. Automated Node tests live in `test/`.
 - `src/model.js`, `src/arena.js` and `src/view.js` generate original geometry, articulated player rigs, court textures, lighting, shadows, shot trails and camera motion. The athletes are stylized. The game uses procedural animation instead of external character models or motion capture.
 - `src/main.js`, `src/icons.js` and `src/style.css` implement bilingual menus, control artwork, keyboard and multi-pointer input.
-- `src/sound.js` synthesizes original music, impacts, footsteps and crowd ambience through Web Audio after the first user gesture. Optional English announcements use an available browser speech voice. If no usable voice is available the visual cues and effects still work. Some browser voices need a network connection.
+- `src/sound.js` mixes the uploaded MP3 and original Web Audio themes. The default recorded Bangla callouts work without installed voices. Optional English device voices may need network access.
 - Graphics settings cap render resolution. Software rendering can be slow and uses simplified materials. No specific frame rate is guaranteed.
 
-The build uses Three.js (MIT), Baloo 2 and Hind Siliguri (SIL Open Font License). Their license texts are embedded in the HTML. esbuild is used at build time. The reference footage and its audio are not bundled.
+The build uses Three.js (MIT), Baloo 2 and Hind Siliguri (SIL Open Font License). Their license texts are embedded in the HTML. esbuild is used at build time. The supplied MP3 is embedded in the game. The reference video is not bundled.

@@ -23,6 +23,7 @@ for (const [face, range, weights] of [
 }
 const js = await build({
   entryPoints: ['src/main.js'],
+  loader: { '.mp3': 'binary' },
   bundle: true,
   minify: true,
   write: false,
@@ -38,4 +39,6 @@ const html =
   '\n-->'
 mkdirSync('dist', { recursive: true })
 writeFileSync('dist/index.html', html)
+// The Pages branch serves the identical standalone entry from its root.
+writeFileSync('index.html', html)
 console.log('Built standalone game (' + Math.round(Buffer.byteLength(html) / 1024) + ' KB)')
