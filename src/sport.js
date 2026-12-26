@@ -1,0 +1,407 @@
+// x is across the net, z points at the home player, distances in metres.
+export const limit = (x, a, b) => Math.max(a, Math.min(b, x))
+const mix = (a, b, s) => a + (b - a) * s
+export const athletes = [
+  {
+    name: ['Rafi', 'রাফি'],
+    power: 90,
+    speed: 64,
+    control: 76,
+    shirt: 0xea3424,
+    trim: 0xffbd53,
+    skin: 0xbc643c,
+    hair: 0x201824,
+    number: 7,
+  },
+  {
+    name: ['Rony', 'রনি'],
+    power: 74,
+    speed: 86,
+    control: 79,
+    shirt: 0xe7e6db,
+    trim: 0xf3aa25,
+    skin: 0xa45530,
+    hair: 0x191927,
+    number: 11,
+  },
+  {
+    name: ['Sami', 'সামি'],
+    power: 78,
+    speed: 75,
+    control: 91,
+    shirt: 0x139b9d,
+    trim: 0xafffe1,
+    skin: 0xd0814d,
+    hair: 0x281718,
+    number: 9,
+  },
+  {
+    name: ['Nabil', 'নাবিল'],
+    power: 83,
+    speed: 79,
+    control: 82,
+    shirt: 0x4855d9,
+    trim: 0xf3ecff,
+    skin: 0x81402b,
+    hair: 0x171320,
+    number: 3,
+  },
+]
+export class Score {
+  constructor(quick = false) {
+    this.quick = quick
+    this.points = [0, 0]
+    this.games = [0, 0]
+    this.history = []
+    this.server = 0
+  }
+  award(i) {
+    const p = this.points
+    this.server = i
+    p[i]++
+    if (this.quick ? p[i] >= 7 : p[i] === 30 || (p[i] >= 21 && p[i] - p[1 - i] >= 2)) {
+      this.games[i]++
+      this.history.push([...p])
+      return this.games[i] === (this.quick ? 1 : 2) ? 'match' : 'game'
+    }
+    return 'point'
+  }
+}
+// Solve dv/dt = -drag*v - g with a prescribed landing position and hang time.
+export class Flight {
+  constructor(start, x, z, time, kind, forceNet = false) {
+    this.from = { ...start }
+    this.x = x
+    this.z = z
+    this.time = time
+    this.kind = kind
+    this.drag = kind === 'smash' ? 2.25 : 1.52
+    this.t = 0
+    this.crossed = false
+    // Add loft until the cork can clear the tape.
+    if (!forceNet) {
+      for (let i = 0; i < 40 && this.at(this.netTime()).y < 1.635; i++) this.time += 0.02
+    }
+  }
+  netTime() {
+    const f = this.from.z / (this.from.z - this.z)
+    return -Math.log(1 - f * (1 - Math.exp(-this.time * this.drag))) / this.drag
+  }
+  at(t) {
+    const d = this.drag,
+      g = 13.8 / d,
+      k = -Math.expm1(-d * t) / -Math.expm1(-d * this.time)
+    return {
+      x: mix(this.from.x, this.x, k),
+      z: mix(this.from.z, this.z, k),
+      y: mix(this.from.y, 0.032 + g * this.time, k) - g * t,
+    }
+  }
+  contact(height) {
+    for (let t = this.time; t > 0; t -= 0.01) if (this.at(t).y >= height) return t
+    return this.time * 0.8
+  }
+  get out() {
+    return Math.abs(this.x) > 2.61 || Math.abs(this.z) > 6.72
+  }
+}
+const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+function player(side, id) {
+  return {
+    side,
+    id,
+    x: 0,
+    z: side * 3.6,
+    vx: 0,
+    vz: 0,
+    jump: 0,
+    air: 0,
+    step: 0,
+    rest: 0,
+    hitAge: 10,
+    shot: '',
+    lean: 1,
+    dive: 0,
+    mood: 0,
+    reach: 1,
+  }
+}
+export class Rally {
+  constructor(options, emit) {
+    this.emit = emit
+    this.opt = options
+    this.score = new Score(options.quick)
+    this.players = [player(1, options.player), player(-1, options.rival)]
+    this.level = options.level
+    this.pos = { x: 0, y: 0, z: 0 }
+    this.phase = 'count'
+    this.timer = 3
+    this.clock = 0
+    this.reset()
+  }
+  reset() {
+    this.hits = 0
+    this.flight = null
+    this.request = null
+    this.last = ''
+    this.winner = null
+    this.receiver = this.score.server
+    const even = this.score.points[this.receiver] % 2 === 0 ? 1 : -1
+    this.players.forEach((p, i) => {
+      Object.assign(p, player(p.side, p.id), {
+        x: p.side * even * 0.92,
+        z: p.side * (i === this.receiver ? 2.73 : 3.97),
+      })
+    })
+    this.hold()
+  }
+  hold() {
+    let p = this.players[this.receiver]
+    this.pos = { x: p.x - 0.23 * p.side, y: 1.06, z: p.z - 0.32 * p.side }
+  }
+  action(shot) {
+    if (this.phase !== 'play' && this.phase !== 'serve') return
+    const p = this.players[0]
+    if (shot === 'jump') {
+      if (this.phase === 'play' && p.air === 0 && !p.dive) this.jump(p)
+      return
+    }
+    if (this.receiver !== 0) return
+    if (this.phase === 'serve') {
+      this.strike(0, shot)
+      return
+    }
+    if (shot === 'dive') {
+      if (p.rest || this.flight.t < 0.12) return
+      p.dive = 0.75
+      p.rest = 3.4
+      this.emit('dive')
+    }
+    this.request = { shot, life: shot === 'dive' ? 0.71 : 1.1 }
+  }
+  jump(p) {
+    p.air = 0.62
+    this.emit('jump')
+  }
+  strike(i, shot) {
+    let p = this.players[i],
+      op = this.players[1 - i],
+      s = p.side,
+      a = athletes[p.id],
+      serve = this.phase === 'serve'
+    const h = this.pos.y,
+      level = this.level
+    const rand = Math.random
+    let x,
+      z,
+      duration,
+      netFault = false
+    let jumping = p.jump > 0.14
+    if (serve) {
+      x = -s * (this.score.points[i] % 2 === 0 ? 1 : -1) * (1 + rand() * 0.94)
+      z = shot === 'drop' ? 2.6 : 5.65
+      duration = shot === 'drop' ? 1.13 : 1.78
+      shot = 'serve'
+    } else {
+      const aim = this.input?.x || 0
+      const precise = !i && this.request?.life > 0.72 && h > 1.25
+      let sign = rand() < 0.5 ? -1 : 1
+      if (i === 0) {
+        if (Math.abs(aim) > 0.22) sign = Math.sign(aim)
+        else sign = op.x > 0 ? -1 : 1
+      } else if (rand() < 0.34 + 0.19 * level) sign = op.x > 0 ? -1 : 1
+      x = sign * (1.34 + rand() * 0.86 + (i ? level * 0.107 : Math.abs(aim) * 0.29))
+      z = 5.3 + rand() * 0.94
+      duration = 1.63 + rand() * 0.19
+      if (shot === 'smash') {
+        z = 3.7 + rand() * 1.87
+        duration = 0.79 - 0.0024 * (a.power - 55) - (jumping ? 0.105 : 0) + (i ? 0.115 - 0.04 * level : 0)
+        if (precise) x = sign * 2.45
+        if (h < 1.03 && Math.abs(this.pos.z) < 3.8) netFault = true
+      } else if (shot === 'drop') {
+        z = 0.79 + rand() * 0.93
+        duration = 1.02
+      } else if (shot === 'dive') {
+        x *= 0.49
+        duration = 1.57
+        z = 3.4
+      }
+      if (i && rand() < 0.11 - 0.033 * level) {
+        if (rand() < 0.5) x = sign * 2.96
+        else {
+          duration = 0.36
+          netFault = true
+        }
+      }
+      if (!i && h < 0.45 && shot !== 'dive') x += sign * (1.45 - a.control * 0.009)
+    }
+    p.hitAge = 0
+    p.shot = shot
+    p.lean = (this.pos.x - p.x) * s < -0.18 ? -1 : 1
+    p.reach = h - p.jump
+    p.hitX = (this.pos.x - p.x) * s
+    p.hitZ = (this.pos.z - p.z) * s
+    p.wind = 0
+    this.last = shot === 'smash' && jumping ? 'jumpSmash' : shot
+    this.phase = 'play'
+    this.hits++
+    this.request = null
+    this.flight = new Flight(this.pos, x, -s * z, duration, shot, netFault)
+    this.receiver = 1 - i
+    const f = this.flight
+    this.aiTime = f.contact(1.85)
+    this.chaseTime = f.contact(1.54)
+    this.aiDelay = [0.42, 0.31, 0.21, 0.135][level] + rand() * 0.09
+    const pressure = shot === 'smash' ? (jumping ? 0.15 : 0.085) : shot === 'drop' ? 0.076 : 0
+    const fatigue = limit((this.hits - 4) * 0.021, 0, 0.23)
+    this.aiMiss = rand() < [0.2, 0.105, 0.055, 0.018][level] + pressure + fatigue && this.hits > 2
+    this.aiShot =
+      shot === 'dive' || rand() < 0.16 + 0.079 * level ? 'smash' : rand() < 0.32 ? 'drop' : 'clear'
+    this.emit('hit', { shot, i, jumping })
+  }
+  point(winner, reason) {
+    this.winner = winner
+    this.phase = 'point'
+    this.timer = 2.05
+    this.outcome = this.score.award(winner)
+    this.players.forEach((p, i) => {
+      p.mood = i === winner ? 1 : -1
+      p.wind = 0
+      p.vx = p.vz = 0
+    })
+    this.flight = null
+    this.emit('score', { winner, reason, last: this.last, outcome: this.outcome })
+  }
+  move(p, dx, dz, dt, speed) {
+    let len = Math.max(1, Math.hypot(dx, dz)),
+      k = 1 - Math.exp(-dt * 15)
+    p.vx = mix(p.vx, (dx / len) * speed, k)
+    p.vz = mix(p.vz, (dz / len) * speed, k)
+    p.x = limit(p.x + p.vx * dt, -3.03, 3.03)
+    p.z = p.side * limit(p.z * p.side + p.vz * p.side * dt, 0.38, 6.86)
+    let prev = p.step
+    p.step += dt * Math.hypot(p.vx, p.vz) * 3.4
+    if (!p.air && !p.dive && Math.floor(prev / Math.PI) !== Math.floor(p.step / Math.PI))
+      this.emit('step', p.side)
+  }
+  update(dt, input) {
+    this.clock += dt
+    this.input = input
+    const [u, b] = this.players
+    for (const p of this.players) {
+      p.hitAge += dt
+      p.rest = Math.max(0, p.rest - dt)
+      p.dive = Math.max(0, p.dive - dt)
+      if (p.air > 0) {
+        p.air = Math.max(0, p.air - dt)
+        p.jump = 5.4 * p.air * (0.62 - p.air)
+        if (!p.air) this.emit('land')
+      }
+    }
+    if (this.phase === 'end') return
+    if (this.phase === 'count' || this.phase === 'point') {
+      this.timer -= dt
+      if (this.timer <= 0) {
+        if (this.phase === 'point') {
+          if (this.outcome === 'match') {
+            this.phase = 'end'
+            this.emit('end')
+            return
+          }
+          if (this.outcome === 'game') this.score.points = [0, 0]
+          this.reset()
+        }
+        this.timer = 1.15
+        this.phase = 'serve'
+        this.emit('serve', this.receiver)
+      }
+      return
+    }
+    if (this.phase === 'serve') {
+      this.timer -= dt
+      if (this.receiver === 1 && this.timer <= 0) this.strike(1, 'clear')
+      return
+    }
+    const f = this.flight,
+      ai = this.receiver === 1
+    f.t = Math.min(f.time, f.t + dt)
+    this.pos = f.at(f.t)
+    const a = athletes[u.id]
+    let dx = input.x,
+      dz = input.z
+    if (!ai && (u.dive || (this.opt.assist && Math.hypot(dx, dz) < 0.08))) {
+      const goal = f.at(Math.max(f.t, this.chaseTime))
+      dx = (goal.x - u.x - 0.21) * 3
+      dz = (goal.z - u.z + 0.26) * 3
+    }
+    const defending = !ai && f.kind === 'smash'
+    this.move(
+      u,
+      dx,
+      dz,
+      dt,
+      u.dive > 0.37 ? 7.25 : u.dive ? 1.2 : (defending && this.opt.assist ? 3.15 : 3.97) + 0.021 * a.speed,
+    )
+    let tx = 0,
+      tz = -3.32
+    if (ai && f.t > this.aiDelay) {
+      const q = f.at(Math.max(f.t, this.aiTime))
+      tx = q.x + 0.2
+      tz = q.z - 0.31
+      if (this.aiMiss) tx += tx > 0 ? -2.65 : 2.65
+      if (
+        this.aiShot === 'smash' &&
+        f.t > this.aiTime - 0.19 &&
+        f.t < this.aiTime &&
+        b.air === 0 &&
+        this.level > 1
+      )
+        this.jump(b)
+    }
+    this.move(b, (tx - b.x) * 3.8, (tz - b.z) * 3.8, dt, [3.35, 4.25, 5.35, 6.2][this.level])
+    if (!f.crossed && f.t >= f.netTime()) {
+      if (f.at(f.netTime()).y <= 1.55) {
+        this.point(this.receiver, 'net')
+        return
+      }
+      f.crossed = true
+    }
+    if (f.t >= f.time) {
+      this.point(f.out ? this.receiver : 1 - this.receiver, f.out ? 'out' : 'in')
+      return
+    }
+    if (this.request) {
+      this.request.life -= dt
+      if (this.request.life <= 0) this.request = null
+    }
+    if (!f.crossed || Math.abs(this.pos.z) < 0.26) return
+    let p = ai ? b : u,
+      dist = distance(this.pos, p),
+      height = this.pos.y - p.jump
+    if (ai || this.request) {
+      p.wind = limit((3.7 - height) * 0.77, 0, 1) * limit(2.3 - dist, 0, 1)
+      p.lean = (this.pos.x - p.x) * p.side < -0.18 ? -1 : 1
+    } else p.wind = 0
+    if (ai) {
+      if (f.t < this.aiTime || f.out) return
+      if (dist < 1.12 && height > 0.3 && height < 2.53 && this.pos.z > b.z - 0.52)
+        this.strike(1, height < 1.4 ? 'clear' : this.aiShot)
+      else if (dist < 1.66 && height < 0.84 && this.level >= 2 && !this.aiMiss) {
+        b.dive = 0.71
+        this.strike(1, 'dive')
+      }
+    } else if (this.request) {
+      const shot = this.request.shot,
+        dive = shot === 'dive'
+      const radius = dive ? 1.85 : 1.003 + a.control * 0.003
+      if (
+        dist < radius &&
+        height > (dive ? 0.06 : 0.2) &&
+        height < (dive ? 1.26 : 2.39) &&
+        this.pos.z < u.z + 0.58
+      ) {
+        this.strike(0, shot)
+      }
+    }
+  }
+}
