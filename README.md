@@ -4,6 +4,10 @@ Play singles in Bangla or English on a Three.js court. Choose a local opponent o
 
 ## Play now
 
+**[Play in your browser](https://emonone2.github.io/badminton/?v=686c812)** — open on mobile or desktop without downloading.
+
+**[মোবাইলে সরাসরি খেলো](https://emonone2.github.io/badminton/?v=686c812)** — ডাউনলোড লাগবে না। বন্ধুর সঙ্গে খেলতে Online Multiplayer থেকে রুম তৈরি করে কোড শেয়ার করো। দুজনেই পেজ খোলা রাখো।
+
 [Download the standalone game](https://github.com/emonone2/badminton/raw/refs/heads/main/index.html). Save as `BADMINTON.html` and open in a current browser with WebGL 2 and hardware acceleration. Some phone file viewers show a preview only. A hosted copy works directly in the browser. All solo modes, fonts, models and audio are bundled into the HTML.
 
 - Tap **EN** for English. The top four icons open the controls guide. The player card selects an athlete. Tap the mode card to change mode, venue and difficulty.
