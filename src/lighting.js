@@ -33,43 +33,93 @@ export const lighting = [
   },
   {
     sun: 0x93beff,
-    power: 1.14,
+    power: 0.82,
     position: [-11, 22, 9],
     sky: 0x879bff,
     bounce: 0x997ebd,
-    fill: 0.76,
+    fill: 0.54,
     haze: 0x202d5a,
     background: 0x0b1432,
     near: 14,
     far: 47,
-    lamp: 0xffae22,
-    watts: 72,
+    lamp: 0xffd89e,
+    watts: 37,
   },
 ]
-export const lampX = 4.16,
-  lampY = 4.55,
-  lampZ = -0.85
+const lampX = 3.82,
+  lampY = 2.63,
+  lampZ = -0.07
 
-export function campusFixtures(root, flare) {
-  const luminaires = [],
-    flares = []
-  const glass = new T.MeshBasicMaterial()
-  const housing = 0x293645
+// Mirror this emitter across the court for both lighting and player shadows.
+export const lampSource = [lampX - 0.26, lampY, lampZ + 0.06]
+
+function lampGlow(c, w) {
+  const r = w / 2
+  const g = c.createRadialGradient(r, r, 0, r, r, r)
+  g.addColorStop(0, '#fffef2')
+  g.addColorStop(0.064, '#fffbd5ff')
+  g.addColorStop(0.108, '#ffe79aef')
+  g.addColorStop(0.182, '#ffc27796')
+  g.addColorStop(0.33, '#ffb66859')
+  g.addColorStop(0.6, '#ffac6a27')
+  g.addColorStop(1, '#ffc17800')
+  c.fillStyle = g
+  c.fillRect(0, 0, w, w)
+}
+
+export function courtLamps(root) {
+  const glow = new T.SpriteMaterial({
+    map: graphic(256, 256, lampGlow),
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+  })
+  const glass = new T.MeshBasicMaterial({ fog: false })
+  const bronze = new T.MeshLambertMaterial({ color: 0xb18250 })
+  const beams = []
+  const [sx, sy, sz] = lampSource
   for (const side of [-1, 1]) {
     const x = side * lampX
-    rod(root, housing, V(x, 0, lampZ), V(x, lampY, lampZ), 0.042, 0.027)
+    rod(root, bronze, V(x, 0, lampZ), V(x, lampY, lampZ), 0.03, 0.022)
     const bank = group(root, x, lampY, lampZ)
     bank.rotation.order = 'YXZ'
-    bank.rotation.y = -side * 0.98
-    bank.rotation.x = 0.34
-    box(bank, housing, 0, 0, 0, 0.71, 0.33, 0.142)
-    for (let j = -2; j <= 2; j++) box(bank, glass, j * 0.133, 0, 0.079, 0.107, 0.248, 0.025)
-    flares.push(flare(root, x - side * 0.12, lampY - 0.09, lampZ + 0.085, 0xffffff, 5))
-    const beam = new T.PointLight(0xffffff, 1, 13.5, 1.85)
-    beam.position.set(x - side * 0.16, lampY - 0.12, lampZ)
-    root.add(beam)
-    luminaires.push(beam)
+    bank.rotation.y = -side * 1.32
+    bank.rotation.x = 0.08
+    box(bank, bronze, 0, -0.41, 0, 0.12, 0.18, 0.1)
+    box(bank, bronze, 0, 0, 0, 0.64, 0.8, 0.075)
+    box(bank, glass, 0, 0, 0.048, 0.59, 0.73, 0.03)
+    for (const y of [-0.17, 0.17]) box(bank, 0x432b1f, side * 0.29, y, 0.085, 0.082, 0.061, 0.085)
+    // Folded metal shade above the reflector, open towards midcourt.
+    box(bank, bronze, 0, 0.415, 0.18, 0.68, 0.036, 0.465).rotation.x = 0.15
+    box(bank, 0x714525, 0, 0.373, 0.402, 0.68, 0.044, 0.025)
+    const beam = new T.SpotLight(0xffffff, 0, 12, 1.2, 0.78, 1.7)
+    beam.position.set(side * sx, sy, sz)
+    beam.target.position.set(-side * 0.9, 0, 0)
+    root.add(beam, beam.target)
+    beams.push(beam)
+    // Place the glow just in front of the hood along the camera sight line.
+    // Depth testing keeps foreground objects clear without a fullscreen bloom pass.
+    const halo = new T.Sprite(glow)
+    halo.position.set(side * (sx - 0.1), sy + 0.21, sz + 0.69)
+    halo.scale.set(4.4, 4.4, 1)
+    halo.renderOrder = 4
+    root.add(halo)
   }
+  return (period) => {
+    const { lamp, watts } = lighting[period]
+    glass.color.setHex([0xa29c90, 0xffc072, 0xffdc76][period])
+    bronze.emissive.setHex([0, 0x563118, 0x704925][period])
+    glow.visible = watts > 0
+    glow.opacity = [0, 0.6, 1][period]
+    for (const beam of beams) {
+      beam.color.setHex(lamp)
+      beam.intensity = watts
+    }
+  }
+}
+
+export function campusFixtures(root, flare) {
+  const glass = new T.MeshBasicMaterial()
   // Warm light below the hall entrance canopy.
   const lobby = new T.PointLight(0xffab19, 0, 6, 1.85)
   lobby.position.set(0, 3.15, -11.16)
@@ -80,14 +130,6 @@ export function campusFixtures(root, flare) {
   return (period) => {
     const { lamp, watts } = lighting[period]
     glass.color.setHex(watts ? lamp : 0xaeb6b8)
-    for (const l of luminaires) {
-      l.color.setHex(lamp)
-      l.intensity = watts
-    }
-    for (const s of flares) {
-      s.material.color.setHex(lamp)
-      s.material.opacity = [0, 0.74, 0.92][period]
-    }
     porch.material.opacity = [0, 0.43, 0.86][period]
     lobby.intensity = [0, 9, 25][period]
     sunset.visible = period === 1

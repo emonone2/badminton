@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { graphic, V, decal } from './model.js'
-import { lampX, lampY, lampZ, lighting } from './lighting.js'
+import { lampSource, lighting } from './lighting.js'
 
 // Project the pose after the joint transforms, independently of the static
 // depth map. One surface holds both athletes, their rackets and the shuttle.
@@ -77,9 +77,7 @@ export function shadows(scene) {
     target.drawImage(layer, 1, 1)
     target.drawImage(layer, -1, -1)
   }
-  const flood = [lampX, lampY, lampZ]
-  const street = [3.56, 2.78, 0.35]
-  return (players, shuttle, venue, period) => {
+  return (players, shuttle, period) => {
     target.clearRect(0, 0, 512, 512)
     for (const a of players) {
       const { x, z } = a.root.position
@@ -98,12 +96,11 @@ export function shadows(scene) {
       if (period !== 2) {
         silhouette(a, lighting[period].position, 0, period === 0 ? 0.36 : 0.33)
       } else {
-        const lamp = venue === 3 ? flood : street
         for (const side of [-1, 1]) {
-          const dx = x - side * lamp[0],
-            dz = z - lamp[2]
-          const opacity = 0.34 / (1 + 0.024 * (dx * dx + dz * dz))
-          silhouette(a, lamp, side, opacity)
+          const dx = x - side * lampSource[0],
+            dz = z - lampSource[2]
+          const opacity = 0.44 / (1 + 0.024 * (dx * dx + dz * dz))
+          silhouette(a, lampSource, side, opacity)
         }
       }
     }

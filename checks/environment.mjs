@@ -89,8 +89,29 @@ try {
   await selected(2)
   await button('play').tap()
   assert.ok(await button('zoom-out').isDisabled())
+  // At 0.8x in landscape both fixtures must be visible, even on the low
+  // graphics path. Sample the game canvas before the HUD is composited.
+  await page.waitForFunction(() => {
+    const court = document.querySelector('#stage canvas')
+    const { width, height } = court
+    const canvas = document.createElement('canvas')
+    canvas.width = 320
+    canvas.height = 64
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(court, (width - height) / 2, height * 0.28, height, height * 0.2, 0, 0, 320, 64)
+    return [64, 184].every((x) => {
+      const { data } = ctx.getImageData(x, 0, 72, 64)
+      let golden = 0
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] > 240 && data[i + 1] > 210 && data[i + 2] > 120 && data[i + 2] < 244) golden++
+      }
+      return golden >= 12
+    })
+  })
   assert.deepEqual(errors, [])
-  console.log('Day, dusk, night, pause, touch zoom, stick + shot, keyboard, wheel and reload passed')
+  console.log(
+    'Day, dusk, night floodlights, pause, touch zoom, stick + shot, keyboard, wheel and reload passed',
+  )
 } finally {
   await browser.close()
 }

@@ -1,5 +1,5 @@
 import { courtNet } from './net.js'
-import { lighting } from './lighting.js'
+import { lighting, courtLamps } from './lighting.js'
 import { makeCrowd } from './crowd.js'
 import { makeCampus } from './campus.js'
 import * as T from 'three'
@@ -29,6 +29,18 @@ function floorMap(c, w, h) {
     c.fillStyle = '#5e391a14'
     c.fillRect(r() * w, r() * h, r() * 6, r() * 3)
   }
+  const g = c.createLinearGradient(0, 0, 0, h)
+  for (let [s, col] of [
+    [0, '#1c182588'],
+    [0.15, '#25191d40'],
+    [0.46, '#49220c00'],
+    [0.56, '#43140000'],
+    [0.74, '#21172234'],
+    [1, '#15101b88'],
+  ])
+    g.addColorStop(s, col)
+  c.fillStyle = g
+  c.fillRect(0, 0, w, h)
   // Regulation doubles and singles lines, singles service boxes.
   c.save()
   c.translate(w / 2, h / 2)
@@ -50,28 +62,6 @@ function floorMap(c, w, h) {
   }
   c.stroke()
   c.restore()
-  let g = c.createLinearGradient(0, 0, 0, h)
-  for (let [s, col] of [
-    [0, '#1c1825bd'],
-    [0.15, '#25191d71'],
-    [0.46, '#49220c00'],
-    [0.56, '#43140000'],
-    [0.74, '#21172254'],
-    [1, '#15101bb9'],
-  ])
-    g.addColorStop(s, col)
-  c.fillStyle = g
-  c.fillRect(0, 0, w, h)
-  for (let s of [-1, 1]) {
-    let x = w / 2 + s * w * 0.47
-    g = c.createRadialGradient(x, h * 0.503, 2, x, h * 0.503, 570)
-    g.addColorStop(0, '#ffcf837d')
-    g.addColorStop(0.48, '#ffba572b')
-    g.addColorStop(1, '#ffbb5400')
-    c.globalCompositeOperation = 'screen'
-    c.fillStyle = g
-    c.fillRect(0, 0, w, h)
-  }
 }
 function facade(c, w, h) {
   const r = rand()
@@ -211,29 +201,19 @@ export function makeArena(scene, lite) {
   })
   panel(court, new T.MeshLambertMaterial({ map: outside }), 0, -0.017, 0, 45, 42).rotation.x = -PI / 2
   courtNet(court, 6.25)
-  const lights = [],
-    lamps = []
   for (const s of [-1, 1]) {
-    let x = s * 3.13
+    const x = s * 3.13
     box(court, 0x483023, x, 0.8, 0, 0.046, 1.6, 0.048)
     box(court, 0xfab751, x, 1.57, 0, 0.065, 0.08, 0.065)
     box(court, 0x3f302a, x, 0.022, 0, 0.21, 0.045, 0.21)
     rod(court, 0x816952, V(x, 1.56, 0), V(x + s * 0.72, 0.01, 0), 0.009)
-    x = s * 3.87
-    box(world, 0x765133, x, 1.38, -0.08, 0.055, 2.76, 0.055)
-    const head = group(world, x, 2.59, -0.08)
-    head.rotation.z = s * 0.19
-    head.rotation.y = -s * 0.79
-    box(head, 0x251c22, 0, 0, 0, 0.4, 0.69, 0.22)
-    box(head, paint(0xffc134, false), 0, 0, 0.13, 0.356, 0.6, 0.045)
-    box(head, 0x75634e, 0, 0.34, 0.132, 0.48, 0.05, 0.45)
-    lights.push(flare(world, x - s * 0.22, 2.57, 0.17, warm[0], 7, 1.26))
-    lights.push(flare(world, x - s * 0.22, 2.57, 0.17, 0xffe2aa, 3.82, 1.66))
-    const l = new T.PointLight(0xffc07e, 13, 8, 1.74)
-    l.position.set(x - s * 0.31, 2.78, 0.35)
-    world.add(l)
-    lamps.push(l)
   }
+  const poles = group(scene)
+  const setLamps = courtLamps(poles)
+  batch(poles)
+  poles.traverse((m) => {
+    if (m.isMesh) m.castShadow = true
+  })
   const sun = new T.DirectionalLight(0xffe1b4, 1.49)
   sun.position.set(2, 6, -5)
   const sky = new T.HemisphereLight(0xfff2df, 0xffbf94, 1.15)
@@ -308,7 +288,7 @@ export function makeArena(scene, lite) {
       }
     })
   for (let s of [-1, 1]) {
-    const kiosk = group(stands, s * 6.07, 0, -5.52)
+    const kiosk = group(stands, s * 6.78, 0, -5.52)
     kiosk.rotation.y = -s * 0.74
     box(kiosk, 0x81432a, 0, 0.5, 0, 3.25, 1, 1.46)
     panel(kiosk, new T.MeshBasicMaterial({ map: stall }), 0, 1.77, -0.62, 3.18, 1.64)
@@ -416,13 +396,12 @@ export function makeArena(scene, lite) {
   rim.position.set(3, 5, 11)
   scene.add(rim)
   const audience = makeCrowd(scene, rand(149), lite)
-  let current = '',
-    period = 0
+  let current = ''
   function set(arena, bn, time, depth) {
     const key = [arena, bn, time, depth].join('-')
     if (current === key) return
     current = key
-    period = time
+    setLamps(time)
     const outdoor = arena === 3
     world.visible = !outdoor
     campus.visible = outdoor
@@ -435,8 +414,8 @@ export function makeArena(scene, lite) {
     sun.intensity = light.power
     sun.position.set(...light.position)
     sun.castShadow = outdoor
-    rim.color.setHex([0xffefcd, 0xffc094, 0xc3d5ff][period])
-    rim.intensity = outdoor ? [0.12, 0.58, 0.72][period] : 0.2
+    rim.color.setHex([0xffefcd, 0xffc094, 0xc3d5ff][time])
+    rim.intensity = outdoor ? [0.12, 0.58, 0.5][time] : 0.2
     scene.fog.color.setHex(light.haze)
     scene.fog.near = light.near
     scene.fog.far = light.far
@@ -449,10 +428,10 @@ export function makeArena(scene, lite) {
     if (time === 2) {
       sky.color.setHex(0xfff2df)
       sky.groundColor.setHex(0xffbf94)
-      sky.intensity = 1.15
+      sky.intensity = 0.81
       sun.position.set(2, 6, -5)
       sun.color.setHex(0xffe1b4)
-      sun.intensity = 1.49
+      sun.intensity = 1.08
       scene.fog.color.setHex([0x302a33, 0x1b2535, 0x1a2351][arena])
       scene.fog.near = arena === 2 ? 10 : 14
       scene.fog.far = arena === 1 ? 40 : 34
@@ -464,11 +443,6 @@ export function makeArena(scene, lite) {
     label.material.needsUpdate = true
     const tint = [0xfff5cd, 0xffab61, warm[arena]][time]
     stadiumLights.color.setHex(tint)
-    lights.forEach((l) => l.material.color.setHex(tint))
-    lamps.forEach((l) => {
-      l.color.setHex(tint)
-      l.intensity = [2.5, 10, 14][time]
-    })
   }
   return {
     set,
@@ -476,9 +450,6 @@ export function makeArena(scene, lite) {
       audience(t, game, venue)
       hall.wind.value = t
       specks.position.y = Math.sin(t * 0.48) * 0.42
-      lights.forEach(
-        (l, i) => (l.material.opacity = [0.095, 0.78, 0.88][period] * (1 + 0.024 * Math.sin(t * 6 + i))),
-      )
     },
   }
 }

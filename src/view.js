@@ -214,6 +214,7 @@ export class View {
     }
     this.background = menu ? key : null
     if (this.activeArena !== opt.arena || this.period !== opt.period) {
+      document.querySelector('#shade').classList.toggle('night', opt.period === 2)
       this.period = opt.period
       this.activeArena = opt.arena
       r.shadowMap.needsUpdate = true
@@ -231,7 +232,7 @@ export class View {
       a.root.updateMatrixWorld(true)
       return a
     })
-    this.shade(active, game.pos, opt.arena, opt.period)
+    this.shade(active, game.pos, opt.period)
     this.bird(game)
     const p = game.players[0],
       smash = game.flight?.kind === 'smash'

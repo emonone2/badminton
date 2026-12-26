@@ -73,9 +73,13 @@ svg {
 }
 #shade {
   background:
-    radial-gradient(ellipse at 50% 42%, transparent 31%, #07071138 76%, #05061095),
+    radial-gradient(ellipse at 50% 42%, transparent var(--clear-radius, 31%), #07071138 76%, #05061095),
     linear-gradient(#08091c55, transparent 36%, transparent 68%, #110b0b57);
   transition: background 0.3s;
+}
+/* Keep the glow at both sidelines clear of the night vignette. */
+#shade.night {
+  --clear-radius: 55%;
 }
 .menu #shade {
   background:

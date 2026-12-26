@@ -185,7 +185,8 @@ export function makeCrowd(scene, r, lite) {
       for (const end of [-1, 1]) {
         for (let j = 0; j < 7; j++) {
           const z = end * (1.46 + j * 0.81)
-          const x = 4.14 + j * 0.049
+          // Leave a sight line past the floodlights to the far-side seats.
+          const x = end < 0 ? 4.68 + j * 0.055 : 4.14 + j * 0.049
           const yaw = s * (PI / 2 - 0.052 * z)
           spectator(s * x, 0, z, yaw, true, 0, j === (s * end > 0 ? 2 : 4))
         }
@@ -193,7 +194,7 @@ export function makeCrowd(scene, r, lite) {
       for (let j = 0; j < 5; j++) {
         const z = -5.85 + 2.68 * j
         if (venue !== 3 && z < -3) continue
-        spectator(s * (5.38 + 0.19 * r()), venue === 3 ? 0.047 : 0, z, s * (PI / 2 - 0.09 * z), false)
+        spectator(s * (5.72 + 0.19 * r()), venue === 3 ? 0.047 : 0, z, s * (PI / 2 - 0.09 * z), false)
       }
     }
     for (const m of stands.children) {
