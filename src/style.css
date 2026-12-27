@@ -2015,6 +2015,31 @@ kbd {
   height: 15px;
   transform: rotate(-45deg);
 }
+.home .credit {
+  align-self: center;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.2px;
+  color: #e0e8f6cc;
+  text-decoration: underline;
+  text-decoration-color: #e0e8f666;
+  text-underline-offset: 2px;
+  text-shadow: 0 1px 3px #040c20;
+  padding: 1px 6px;
+  margin-top: -4px;
+  touch-action: manipulation;
+  transition: color 0.16s;
+}
+.home .credit:hover {
+  color: #fff;
+  text-decoration-color: #fff;
+}
+.home .credit:focus-visible {
+  outline: 2px solid #ffc96c;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
 @media (prefers-reduced-motion: reduce) {
   .home,
   .mode-copy,
@@ -2357,7 +2382,8 @@ kbd {
     --order: 5;
   }
   .home > .primary,
-  .home .liveLink {
+  .home .liveLink,
+  .home .credit {
     --order: 6;
   }
   .arrive .shotlist .disc {

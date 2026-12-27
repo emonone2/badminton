@@ -342,7 +342,7 @@ function home() {
   ${btn('setup', tr('Match setup', 'ম্যাচ সেটআপ'), 'mode', modeContent())}
   ${nav('mode', opt.mode, 3)}</div>
   ${btn('online', onlineName(), 'onlineBtn', icon('friends') + onlineName() + '<i></i>' + icon('right'))}
-  ${card()}${btn('play', play, 'primary', icon('play') + play)}${btn('play-live', tr('Play directly', 'সরাসরি খেলো'), 'smallLink liveLink', tr('Play directly', 'সরাসরি খেলো') + icon('arrow'))}</section>`
+  ${card()}${btn('play', play, 'primary', icon('play') + play)}${btn('play-live', tr('Play directly', 'সরাসরি খেলো'), 'smallLink liveLink', tr('Play directly', 'সরাসরি খেলো') + icon('arrow'))}<a class="credit" href="https://web.facebook.com/md.ar.emon.2024" target="_blank" rel="noopener noreferrer">made by AR Emon</a></section>`
 }
 function choose(key, label, values, modifier = '') {
   return `<div class="setting ${modifier}"><label>${label}</label><div class="opts">${values.map((v, i) => btn('set-' + key + '-' + i, v, i === Number(opt[key]) ? 'chosen' : '')).join('')}</div></div>`
