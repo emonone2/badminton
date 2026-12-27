@@ -9,6 +9,7 @@
     "dev": "npm start",
     "test": "node --test",
     "test:aim": "npm run build && node checks/aim.mjs",
+    "test:motion": "npm run build && node checks/motion.mjs",
     "test:audio": "npm run build && node checks/audio.mjs",
     "test:match": "node checks/match.mjs",
     "test:online": "npm run build && node checks/online.mjs",

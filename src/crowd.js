@@ -1,8 +1,9 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { rig, group, kit, graphic } from './model.js'
 import { limit } from './sport.js'
 import { chairGeometry } from './chairs.js'
-import { celebration, cheerDelay, standLeg } from './celebration.js'
+import { celebration, cheerDelay, standLeg, track, applaud } from './celebration.js'
 
 const PI = Math.PI
 const shirts = [
@@ -52,13 +53,13 @@ export function makeCrowd(scene, r, lite) {
       let tint = 'skin'
       if (/^(leg|knee|hips)/.test(name)) tint = 'pants'
       else if (name.startsWith('shoe')) tint = slot === 5 ? 'shoe' : 'sole'
-      else if (name.startsWith('elbow')) tint = 'sleeve'
-      else if (name === 'head' && slot === 6) tint = 'hair'
+      else if (name.startsWith('elbow')) tint = slot === 2 ? 'trim' : 'sleeve'
+      else if (name === 'head' && slot !== 0) tint = slot === 6 ? 'hair' : 'fixed'
       else if (/^(arm|body)/.test(name)) {
         tint = slot === 0 ? (name === 'body' ? 'skin' : 'sleeve') : slot === 2 ? 'trim' : 'shirt'
         if (name === 'body' && slot === 1) {
           const y = (position.getY(a) + position.getY(b) + position.getY(c)) / 3
-          if ((y > 0.23 && y < 0.247) || (y > 0.115 && y < 0.135)) tint = 'stripe'
+          if (y > 0.3 && y < 0.353) tint = 'stripe'
         }
       }
       ;(indices[tint] ??= []).push(a, b, c)
@@ -86,6 +87,32 @@ export function makeCrowd(scene, r, lite) {
   const visor = instances(new T.SphereGeometry(1, 12, 5), solid, true)
   const band = instances(new T.CylinderGeometry(1, 1, 1, 14, 1, true), solid, true)
 
+  // Shared frames, lenses and temples for fans with glasses.
+  const glasses = instances(
+    mergeGeometries([
+      ...[-1, 1].flatMap((s) => [
+        new T.TorusGeometry(0.024, 0.0034, 4, 14).scale(1.15, 0.83, 1).translate(0.036 * s, 0.009, -0.107),
+        new T.BoxGeometry(0.005, 0.006, 0.096).translate(0.067 * s, 0.014, -0.061),
+      ]),
+      new T.BoxGeometry(0.022, 0.005, 0.006).translate(0, 0.013, -0.107),
+    ]),
+    solid,
+    true,
+  )
+  const scarf = instances(
+    mergeGeometries([
+      new T.TorusGeometry(0.094, 0.025, 6, 18).rotateX(Math.PI / 2).translate(0, 0.567, 0),
+      ...[-1, 1].map((s) =>
+        new T.BoxGeometry(0.057, 0.26, 0.019)
+          .rotateX(0.295)
+          .rotateZ(-s * 0.13)
+          .translate(s * 0.077, 0.444, -0.126),
+      ),
+    ]),
+    solid,
+    true,
+  )
+
   function placeStatic(mesh, x, y, z, yaw, scale, paint) {
     obj.position.set(x, y, z)
     obj.rotation.set(0, yaw, 0)
@@ -98,13 +125,13 @@ export function makeCrowd(scene, r, lite) {
     if (paint !== undefined) mesh.setColorAt(mesh.count, color.setHex(paint))
     mesh.setMatrixAt(mesh.count++, obj.matrix)
   }
-  function accessory(head, mesh, paint, y, z, w, h, d) {
+  function accessory(joint, mesh, paint, y, z, w, h, d) {
     const index = mesh.count++
     obj.position.set(0, y, z)
     obj.rotation.set(0, 0, 0)
     obj.scale.set(w, h, d)
     obj.updateMatrix()
-    accessories.push({ mesh, head, index, local: obj.matrix.clone() })
+    accessories.push({ mesh, joint, index, local: obj.matrix.clone() })
     mesh.setColorAt(index, color.setHex(paint))
   }
 
@@ -122,6 +149,7 @@ export function makeCrowd(scene, r, lite) {
       shirt = pick(shirts)
     const fabric = {
       skin,
+      fixed: 0xffffff,
       shirt,
       trim: pick([0xffedb7, 0xe9edf0, 0x1c3547, 0xffad34]),
       pants: pick(pants),
@@ -129,9 +157,10 @@ export function makeCrowd(scene, r, lite) {
       shoe: pick([0xe7e5db, 0x41506a, 0xa64634, 0x272839]),
     }
     fabric.sole = 0xf5ebd7
-    fabric.stripe = i % 3 === 0 ? shirt : fabric.trim
+    fabric.stripe = i % 3 === 0 ? fabric.trim : shirt
     fabric.hair = i % 8 === 2 ? 0x705d51 : i % 5 === 0 ? 0x472a26 : 0x251d27
     if (i % 6 === 1) {
+      if (fabric.sleeve === shirt) fabric.sleeve = 0x087c5b
       fabric.shirt = 0x087c5b
       fabric.trim = 0xffe4a8
       fabric.stripe = 0xe83132
@@ -139,14 +168,14 @@ export function makeCrowd(scene, r, lite) {
     root.position.set(x, y, z)
     root.rotation.y = yaw + (r() - 0.5) * (seated ? 0.064 : 0.33)
     root.scale.set(scale * (0.89 + r() * 0.21), scale, scale)
-    head.scale.set(0.97 + r() * 0.17, 0.99 + r() * 0.11, 1)
+    head.scale.set(1.015 + r() * 0.154, 0.93 + r() * 0.095, 1)
     body.scale.x = 0.93 + r() * 0.16
     const nodes = sections.map(({ name, tint, mesh }) => {
       mesh.setColorAt(i, color.setHex(fabric[tint]))
       mesh.count++
       return root.getObjectByName(name)
     })
-    const style = Math.floor(r() * 5)
+    const style = Math.floor(r() * 6)
     const cut = r()
     if (cut < 0.22) {
       const cap = pick([0xb53138, 0x254c89, 0xf8cc69, 0xf4e8d3])
@@ -159,7 +188,20 @@ export function makeCrowd(scene, r, lite) {
     } else if (cut < 0.75) {
       accessory(head, hair, fabric.hair, -0.074, 0.089, 0.098, 0.139, 0.075)
     }
-    people.push({ human, nodes, seated, row, style, phase: r() * 2 * PI, delay: cheerDelay + r() * 0.18 })
+    if (i % 5 === 2) accessory(head, glasses, 0x241d2b, 0, 0, 1, 1, 1)
+    if (i % 8 === 3) accessory(body, scarf, fabric.trim, 0, 0, 1, 1, 1)
+    people.push({
+      human,
+      nodes,
+      seated,
+      row,
+      style,
+      phase: r() * 2 * PI,
+      delay: cheerDelay + r() * 0.18,
+      pace: r(),
+      stance: (r() - 0.5) * 0.127,
+      seen: 0,
+    })
   }
 
   function place(venue) {
@@ -213,70 +255,72 @@ export function makeCrowd(scene, r, lite) {
       place(venue)
       prev = venue
     }
-    const now = g.clock || t
+    const now = g.clock ?? t
     if (now < smash) smash = -10
-    if (g.flight?.kind === 'smash' && prevHits !== g.hits) smash = now
+    if (!g.replaying && g.flight?.kind === 'smash' && prevHits !== g.hits) smash = now
     prevHits = g.hits
     const reacting = g.phase === 'point' || g.replaying
     if (!changed && t - last < (reacting ? 1 / 40 : lite ? 1 / 18 : 1 / 28)) return
     last = t
     const target = g.pos
-    people.forEach(({ human, nodes, seated, phase, delay, style, row }, i) => {
+    people.forEach((fan, i) => {
+      const { human, nodes, seated, phase, delay, style, row, pace, stance } = fan
       const { root, body, hips, head, arms, legs } = human
       if (!changed && row > 3 && !reacting && (i + Math.floor(t * 10)) % 2) return
       const { rise, lean, cheer, time } = celebration(g, delay)
       const sit = seated ? 1 - rise : 0
-      const pulse = Math.sin(phase + 2.23 * now)
-      const gasp = limit(1 - Math.abs(now - smash - delay - 0.18) * 4, 0, 1)
-      const pump = Math.sin(time * (8 + style) + phase)
-      hips.position.z = seated ? -0.336 * rise - 0.075 * lean : 0
-      hips.position.y = 0.907 - sit * 0.363 + 0.015 * pump * cheer - 0.026 * lean
-      body.rotation.x = -0.064 - 0.117 * sit + 0.03 * pulse - 0.43 * lean - 0.12 * gasp + 0.095 * cheer
-      body.rotation.y = 0.064 * Math.sin(now + phase) + 0.09 * pump * cheer
+      const pulse = Math.sin(phase + (1.8 + 0.47 * pace) * now)
+      const gazeDt = limit(now - fan.seen, 0, 0.16)
+      fan.seen = now
+      const gasp = Math.exp(-(((now - smash - delay - 0.095) / 0.149) ** 2))
+      const pump = Math.sin(time * (7 + pace * 3) + phase)
+      // Swap weight between feet and absorb the upward impulse through
+      // flexed knees. The ankle solver compensates for the pelvic shift.
+      const sway = Math.sin(0.99 * now + phase) + 0.38 * Math.sin(2.1 * now + 3 * phase)
+      const rock = cheer * pump
+      hips.position.x = (1 - sit) * (0.023 * sway + 0.013 * rock)
+      hips.position.z = seated ? -0.336 * rise - 0.095 * lean : -0.011 * pulse
+      hips.position.y =
+        0.903 - sit * 0.359 + 0.011 * rock - 0.029 * lean - 0.019 * gasp - 0.008 * (1 - sit) * sway * sway
       const dx = target.x - root.position.x,
         dz = target.z - root.position.z
       const yaw = Math.atan2(-dx, -dz) - root.rotation.y
-      head.rotation.y = limit(Math.atan2(Math.sin(yaw), Math.cos(yaw)), -0.94, 0.94) * 0.83 + 0.047 * pulse
-      head.rotation.x =
-        -body.rotation.x +
-        0.69 * Math.atan2(target.y - root.position.y - hips.position.y - 0.7, Math.hypot(dx, dz)) +
-        0.04 * pulse
-      const cycle = 0.5 + 0.5 * Math.cos(2 * PI * (3.1 + phase * 0.08) * time)
-      for (let j = 0; j < 2; j++) {
-        const s = j ? 1 : -1
-        const { arm, elbow } = arms[j]
-        standLeg(legs[j], s, hips, (seated ? -0.336 : 0) + s * 0.043)
-        const wave = style === 0 || (style === 1 && j) || style === 4
-        const raise = wave ? cheer : 0,
-          clap = style === 2 || style === 3 ? cheer : 0
-        arm.rotation.set(
-          0.14 +
-            0.045 * pulse +
-            0.39 * sit +
-            raise * (2.51 + 0.19 * pump) +
-            0.72 * clap +
-            0.19 * gasp +
-            0.3 * lean,
-          0,
-          s *
-            (0.123 +
-              0.031 * pulse * (1 - clap) +
-              raise * (0.46 + 0.18 * Math.sin(time * 8 + phase + j)) -
-              0.123 * clap),
-          'XZY',
-        )
-        elbow.rotation.set(
-          0.23 + 0.66 * sit + 0.72 * clap + raise * (style === 4 ? 0.92 - 0.43 * pump : 0.21),
-          0,
-          -s * (0.17 * sit + clap * (0.08 + 0.45 * cycle)),
-          'XZY',
-        )
+      const angle = limit(Math.atan2(Math.sin(yaw), Math.cos(yaw)), -1.24, 1.24)
+      const elevation = Math.atan2(
+        target.y - root.position.y - (hips.position.y + 0.74) * root.scale.y,
+        Math.hypot(dx, dz),
+      )
+      if (changed || !fan.look) {
+        fan.look = { angle, speed: 0 }
+        fan.pitch = { angle: elevation, speed: 0 }
       }
+      const look = track(fan.look, angle, gazeDt, 11 + 5 * pace)
+      const pitch = track(fan.pitch, elevation, gazeDt, 10 + 4 * pace)
+      const nod = Math.sin(phase + now * 3.4)
+      body.rotation.x =
+        -0.055 -
+        (0.085 + 0.13 * pace) * sit +
+        0.022 * pulse -
+        0.59 * lean -
+        0.13 * gasp +
+        0.08 * cheer +
+        0.037 * rock
+      body.rotation.y = 0.255 * look + 0.041 * Math.sin(now + phase) + 0.072 * rock
+      body.rotation.z = -0.037 * sway * (1 - sit) + 0.03 * rock
+      body.scale.z = 1 + 0.013 * pulse
+      head.rotation.y = limit(0.93 * look - body.rotation.y, -0.94, 0.94) + 0.034 * nod
+      head.rotation.x = -0.83 * body.rotation.x + 0.73 * pitch + 0.036 * pulse + 0.046 * rock
+      head.rotation.z = -0.63 * body.rotation.z + 0.039 * nod
+      for (let j = 0; j < 2; j++) {
+        const s = j * 2 - 1
+        standLeg(legs[j], s, hips, (seated ? -0.336 : 0) + s * stance)
+      }
+      applaud(arms, style, phase, sit, lean, gasp, cheer, time, pulse)
       root.updateMatrixWorld(true)
       nodes.forEach((node, k) => sections[k].mesh.setMatrixAt(i, node.matrixWorld))
     })
-    for (const { mesh, head, index, local } of accessories) {
-      mesh.setMatrixAt(index, obj.matrix.multiplyMatrices(head.matrixWorld, local))
+    for (const { mesh, joint, index, local } of accessories) {
+      mesh.setMatrixAt(index, obj.matrix.multiplyMatrices(joint.matrixWorld, local))
     }
     for (const mesh of stands.children)
       if (mesh.instanceMatrix.usage === T.DynamicDrawUsage) mesh.instanceMatrix.needsUpdate = true

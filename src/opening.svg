@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="opening-court" viewBox="0 0 600 410" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="floor-lit" x2="0" y2="1">
+      <stop stop-color="#2386a2"/><stop offset=".18" stop-color="#115273"/><stop offset=".54" stop-color="#0b2448"/><stop offset="1" stop-color="#030d23"/>
+    </linearGradient>
+    <radialGradient id="glint">
+      <stop stop-color="#96faff" stop-opacity=".6"/><stop offset=".25" stop-color="#009bff" stop-opacity=".32"/><stop offset="1" stop-color="#004ac6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="lines" x2="0" y2="1">
+      <stop stop-color="#a7fbff"/><stop offset=".38" stop-color="#49d8f7"/><stop offset="1" stop-color="#2964e7" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="seats" width="74" height="24" patternUnits="userSpaceOnUse">
+      <path d="M0 10H74M0 22H74" stroke="#6fdaff" opacity=".12"/>
+      <g fill="#8edfff">
+        <circle cx="2" cy="3" r="1"/><circle cx="13" cy="5" r=".7"/><circle cx="35" cy="16" r="1.1"/><circle cx="39" cy="4" r="1.1"/><circle cx="49" cy="14" r=".6"/><circle cx="70" cy="7" r=".9"/>
+      </g>
+      <path stroke="#ffc355" stroke-width="2" d="M6 16h2m48 2h4M24 4h1"/>
+    </pattern>
+    <pattern id="opening-weave" width="5" height="5" patternUnits="userSpaceOnUse">
+      <path d="M0 0H5V5" fill="none" stroke="#9cefff" stroke-width="1.1"/>
+    </pattern>
+  </defs>
+  <path fill="url(#seats)" opacity=".65" d="M0 6Q300 132 600 6V142H0Z"/>
+  <path fill="none" stroke="#3c98ce" stroke-width="3" opacity=".66" d="M0 47Q300 150 600 47M0 120H600"/>
+  <path fill="url(#floor-lit)" d="M0 136H600V410H0Z"/>
+  <ellipse fill="url(#glint)" cx="300" cy="141" rx="365" ry="104"/>
+  <g class="court-lines" fill="none" stroke="url(#lines)" stroke-width="2.4">
+    <path pathLength="1" d="M-174 407L176 143H424L774 407M-90 407L195 143H405L690 407M300 286V407M300 143V182M-13 284H613M144 168H456M124 182H476M165 152H435"/>
+  </g>
+  <g class="opening-net">
+    <path fill="url(#opening-weave)" opacity=".6" d="M84 138Q300 146 516 138V210H84Z"/>
+    <path fill="none" stroke="#89e4ff" stroke-width="2" opacity=".65" d="M84 139V210H516V139"/>
+    <path fill="none" stroke="#effeff" stroke-width="3" d="M84 138Q300 146 516 138"/>
+    <path stroke="#ffc14a" stroke-width="5" d="M84 133V214M516 133V214"/>
+  </g>
+  <path fill="none" stroke="#cefaff" opacity=".38" stroke-width="2" d="M0 136H600"/>
+</svg>

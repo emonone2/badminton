@@ -218,7 +218,7 @@ export class Athlete {
     const dive = p.dive ? Math.sin((PI * p.dive) / 0.75) : 0,
       win = p.mood > 0,
       lose = p.mood < 0
-    const hit = p.approach ?? limit(1 - p.hitAge / 0.56, 0, 1),
+    const hit = p.mood ? 0 : (p.approach ?? limit(1 - p.hitAge / 0.56, 0, 1)),
       high = p.reach > 1.63,
       back = p.lean < 0
     const lift = shuttle ? limit((shuttle.y - up - 1.1) / 0.82, 0, 1) : 1
@@ -235,7 +235,7 @@ export class Athlete {
     body.scale.y = 1 + breath * 0.006
     body.scale.z = 1 + breath * 0.012
     body.rotation.x =
-      (preview ? 0.012 : -0.148) +
+      (preview ? 0.012 : win ? 0.04 : -0.148) +
       cock * 0.162 +
       p.vz * s * 0.022 +
       drive * 0.16 -
@@ -264,6 +264,12 @@ export class Athlete {
     head.rotation.y = preview
       ? -0.38 + 0.04 * breath
       : limit(sideLook * 0.72 - body.rotation.y * 0.71 - hips.rotation.y, -0.94, 0.94)
+    if (win) {
+      const crowdSide = p.x < 0 ? -s : s
+      body.rotation.y = 0.37 * crowdSide + 0.065 * Math.sin(t * 4)
+      head.rotation.x = 0.095 + 0.066 * Math.sin(t * 8)
+      head.rotation.y = 0.32 * crowdSide
+    }
     head.rotation.z = -body.rotation.z * 0.56 + 0.017 * breath
     for (let j = 0; j < 2; j++) {
       const dir = j ? 1 : -1,

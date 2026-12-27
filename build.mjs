@@ -46,6 +46,7 @@ const js = await build({
 const html =
   read('src/index.html')
     .replace('/*styles*/', () => read('src/style.css') + fonts)
+    .replace('<!--court-->', () => read('src/opening.svg'))
     .replace('<!--brand-->', () => read('src/brand.svg').replace('<svg ', '<svg class="launch-icon" '))
     .replace('<!--title-->', () => wordmark.replace('<svg ', '<svg class="launch-title" '))
     .replace('<!--trails-->', () =>

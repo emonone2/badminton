@@ -4,14 +4,15 @@ Play singles in Bangla or English on a Three.js court. Choose a local opponent o
 
 ## Play now
 
-**[Android APK v1.5 ডাউনলোড করুন](https://github.com/emonone2/badminton/raw/refs/heads/main/downloads/BADMINTON.apk?v=1.5)** · Android 8.0+
+**[Android APK v1.6 ডাউনলোড করুন](https://github.com/emonone2/badminton/raw/refs/heads/main/downloads/BADMINTON.apk?v=1.6)** · Android 8.0+
 
-**[Play in your browser](https://emonone2.github.io/badminton/?v=1.5)** — open on mobile or desktop without downloading.
+**[Play in your browser](https://emonone2.github.io/badminton/?v=1.6)** — open on mobile or desktop without downloading.
 
-**[মোবাইলে সরাসরি খেলো](https://emonone2.github.io/badminton/?v=1.5)** — ডাউনলোড লাগবে না। বন্ধুর সঙ্গে খেলতে Online Multiplayer থেকে রুম তৈরি করে কোড শেয়ার করো। দুজনেই পেজ খোলা রাখো।
+**[মোবাইলে সরাসরি খেলো](https://emonone2.github.io/badminton/?v=1.6)** — ডাউনলোড লাগবে না। বন্ধুর সঙ্গে খেলতে Online Multiplayer থেকে রুম তৈরি করে কোড শেয়ার করো। দুজনেই পেজ খোলা রাখো।
 
 [Download the standalone game](https://github.com/emonone2/badminton/raw/refs/heads/main/index.html). Save as `BADMINTON.html` and open in a current browser with WebGL 2 and hardware acceleration. Some phone file viewers show a preview only. A hosted copy works directly in the browser. All solo modes, fonts, models and audio are bundled into the HTML.
 
+- Tap or press a key to skip the opening. In the locker, tap the full player model to turn it around. After match point the camera frames the winner and spectators. Enable reduced motion in your device settings to skip the animated entrance, orbit and camera moves.
 - Tap **EN** for English. The top four icons open the controls guide. The player card selects an athlete. Tap the mode card to change mode, venue and difficulty.
 - Open the player card and tap **Edit name, racket & kit**. Tap the preview to turn the player around. Choose a name and colors for the racket, jersey, trim and shorts. Use the rainbow swatch for a custom color. Save to keep this setup on the device. In online matches both players see each other's selected name and kit.
 - **Balanced** keeps normal smash timing and reach. **Control** has a 90% power rating and extends reach by 10 cm. **Power** has a 112% rating and reduces reach by 7 cm. The rating changes the target flight time before net clearance is calculated.
@@ -29,7 +30,7 @@ Play singles in Bangla or English on a Three.js court. Choose a local opponent o
 - **শটের লক্ষ্য** ঠিক করতে বিপক্ষের কোর্টে ট্যাপ করে শট চাপো, অথবা শট বোতাম টেনে ছাড়ো। ডানে-বাঁয়ে টানলে দিক বদলাবে। ওপরে টানলে শাটল দূরে যাবে, নিচে টানলে নেটের কাছে পড়বে। সোনালি বৃত্ত তোমার লক্ষ্য। লক্ষ্য বাতিল করতে নিজের কোর্টে ট্যাপ করো।
 - **Control your own movement** with the stick, WASD or arrows. Accelerate into a run, brake to reverse direction, and move more slowly sideways or backwards. Release to brake over a short distance. In a jump, your horizontal speed carries through to landing. Your position carries over between rallies.
 - **Settings → Follow shuttle → On** makes your player sprint to an incoming shuttle and brake near the expected contact point. It starts on by default. You can change it from Match setup or pause and open Settings during a game. Each player’s choice is saved separately. Move, jump or dive to take over until your opponent returns the shuttle. Choose **Off** for manual movement.
-- Spectators sit on courtside chairs, follow the shuttle, stand up and applaud after a point. The crowd slider controls their recorded reactions.
+- Spectators follow the flight with a short delay. They shift their weight before standing, clap or wave at different tempos and settle into their seats before service. The crowd slider controls their recorded reactions.
 - Move to the blue landing ring and time a shot as the shuttle comes within reach. A white outline shows a queued shot. Without a target, tap for automatic placement with a left or right bias from the stick. Jump just before smashing a high return. Low smashes can catch the net. Dive extends your reach and has a cooldown.
 
 | Action | Touch | Keyboard |
@@ -84,6 +85,7 @@ For another public Node host, use `npm ci --include=dev && npm run build` to bui
 - `npm run test:match` runs a real-time two-socket match lasting about 2½ minutes. Both clients must receive all 42 point events and the same 21–0, 21–0 result.
 - `npm run test:online` runs separate desktop and touch Chromium contexts through room creation, service, a point, recorded sound playback, pause, reconnect and leave.
 - `npm run test:aim` checks court taps, touch drags, cancellation, keyboard aiming, serving and score updates on a mobile viewport.
+- `npm run test:motion` checks the opening, touch navigation, locker rotation and reduced motion.
 - `npm run test:environment` checks net colors, time selection, zoom buttons, pinch, simultaneous movement and shot input, keyboard, wheel and settings persistence.
 - `npm run test:audio` exercises the mixer, controls and local gameplay.
 
@@ -91,7 +93,7 @@ Install Playwright Chromium with `npx playwright install chromium`, or set `CHRO
 
 ## Implementation and assets
 
-- `src/brand.svg` provides the launch animation and the artwork for the Android adaptive icon. The build compresses the character models losslessly with DEFLATE and the browser inflates them using fflate (MIT) bundled with Three.js.
+- `src/brand.svg` and `src/opening.svg` draw the launch animation. The Android adaptive icon uses the same shuttle artwork. The build compresses the character models losslessly with DEFLATE and the browser inflates them using fflate (MIT) bundled with Three.js.
 - `src/aim.js` maps court and swipe coordinates to legal targets. `src/sport.js` handles drag, gravity, reach, net and boundary checks, shot timing, service and scoring. `server/rooms.mjs` runs the same rules at 60 simulation steps per second. The server accepts validated controls and computes all points. `src/protocol.js` and `src/online.js` send poses at about 20 Hz and full updates at important events. Clients interpolate motion and evaluate the server's trajectory between packets.
 - `src/menu-art.js` draws the lobby artwork. `src/surfaces.js` textures the courts and grass. `src/paving.js` adds the concrete paths, curbs and drains.
 - `src/campus.js` builds a 3D hall entrance, rounded towers, awnings, grilles, potted plants, chairs, trees and a worn grass court. The reference photos and video are not part of the build. `src/arena.js` contains the other venues. `src/trees.js` builds branching trunks and wind-driven foliage. High graphics settings use a static depth map for the campus. Lower settings project the canopy onto the ground. `src/lighting.js` sets the sun, sky and floodlights. `src/shadows.js` projects each player's current pose onto the court.

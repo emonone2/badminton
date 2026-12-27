@@ -1,3 +1,4 @@
+import { pointDelay } from './replay.js'
 import { shadows } from './shadows.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -71,21 +72,32 @@ function shuttle(scene) {
     0,
   )
   shape(g, new T.CylinderGeometry(0.036, 0.035, 0.016), 0x39243b, 0, 0.017, 0)
-  // One dynamic matrix buffer and a fixed fade replace fifteen transparent draws.
+  // Join consecutive samples of the physical flight, so even the fastest
+  // smash leaves a continuous, tapering trail on a slow display.
   const count = 15
-  const trailGeo = new T.IcosahedronGeometry(1, 0)
+  const trailGeo = new T.CylinderGeometry(1, 0.925, 1, 6, 1, true)
   const tint = new T.InstancedBufferAttribute(new Float32Array(count * 4), 4)
-  for (let i = 0; i < count; i++) tint.setXYZW(i, 1, 1, 1, 1 - i / count)
+  for (let i = 0; i < count; i++) tint.setXYZW(i, 1, 1, 1, (1 - i / count) ** 1.6)
   trailGeo.setAttribute('color', tint)
   const trail = new T.InstancedMesh(
     trailGeo,
     new T.MeshBasicMaterial({ transparent: true, depthWrite: false, vertexColors: true }),
     count,
   )
+  const last = V(),
+    sample = V(),
+    delta = V()
   trail.frustumCulled = false
   trail.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  scene.add(trail)
-  const matrix = new T.Matrix4()
+  const ring = new T.Mesh(
+    new T.RingGeometry(0.89, 1, 48),
+    new T.MeshBasicMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+    }),
+  )
+  scene.add(trail, ring)
   const target = group(scene)
   for (let [color, r1, r2] of [
     [0x182132, 0.247, 0.486],
@@ -93,7 +105,7 @@ function shuttle(scene) {
   ]) {
     shape(target, new T.RingGeometry(r1, r2, 48), paint(color, false), 0, r1 * 0.03, 0).rotation.x = -PI / 2
   }
-  return (game) => {
+  return (game, reduced) => {
     const f = game.flight,
       pos = game.pos
     g.visible = game.phase !== 'point' && game.phase !== 'end'
@@ -112,18 +124,37 @@ function shuttle(scene) {
       target.position.set(f.x, 0.015, f.z)
       target.scale.setScalar(0.93 + 0.065 * Math.sin(f.t * 13))
     }
-    trail.visible = !!f && f.t > 0.007
+    trail.visible = !!f && f.t > 0.001
     if (trail.visible) {
-      trail.count = 0
-      for (let i = 0; i < count && (i + 1) * 0.007 < f.t; i++) {
-        const v = f.at(f.t - (i + 1) * 0.007)
-        const size = 0.05 * (1 - i / 17)
-        matrix.makeScale(size, size, size).setPosition(v.x, v.y, v.z)
-        trail.setMatrixAt(trail.count++, matrix)
+      const smash = f.kind === 'smash'
+      const interval = Math.min(f.t / count, smash ? 0.005 : 0.006)
+      last.copy(pos)
+      for (let i = 0; i < count; i++) {
+        sample.copy(f.at(Math.max(0, f.t - (i + 1) * interval)))
+        delta.subVectors(last, sample)
+        const radius = (smash ? 0.045 : 0.035) * (1 - i / count)
+        pose.scale.set(radius, delta.length() * 1.05, radius)
+        pose.position.lerpVectors(last, sample, 0.5)
+        pose.quaternion.setFromUnitVectors(up, delta.normalize())
+        pose.updateMatrix()
+        trail.setMatrixAt(i, pose.matrix)
+        last.copy(sample)
       }
       trail.instanceMatrix.needsUpdate = true
-      trail.material.color.setHex(f.kind === 'smash' ? 0xffaf55 : 0xfffdfa)
-      trail.material.opacity = f.kind === 'smash' ? 0.91 : 0.36
+      trail.material.color.setHex(smash ? 0xffad32 : 0xfffbea)
+      trail.material.opacity = smash ? 0.95 : 0.43
+    }
+    const landing = game.phase === 'point' && game.reason === 'in'
+    const hit = f?.kind === 'smash' && f.t < 0.15
+    const age = landing ? (pointDelay - game.timer) / 0.52 : hit ? f.t / 0.15 : 1
+    ring.visible = !reduced && age >= 0 && age < 1
+    if (ring.visible) {
+      const origin = landing ? pos : f.from
+      ring.position.set(origin.x, landing ? 0.03 : origin.y, origin.z)
+      ring.rotation.x = landing ? -PI / 2 : 0
+      ring.scale.setScalar(0.065 + (landing ? 0.54 : 0.29) * (1 - (1 - age) ** 2))
+      ring.material.opacity = 0.94 * (1 - age) ** 1.45
+      ring.material.color.setHex(landing ? (game.winner === 0 ? 0x6effde : 0xff8a69) : 0xffdb75)
     }
   }
 }
@@ -148,7 +179,13 @@ function portrait() {
     key.position.set(x, y, z)
     scene.add(key)
   }
-  let prev = 0
+  let prev = 0,
+    angle = 0,
+    start = 0,
+    target = 0,
+    since = 0,
+    previousCanvas
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   return (canvas, id, t, kit) => {
     if (t - prev < 0.066 && canvas.dataset.loaded) return
     prev = t
@@ -156,8 +193,20 @@ function portrait() {
     all.forEach((p, i) => (p.root.visible = i === id))
     const p = all[id]
     const full = canvas.hasAttribute('data-full')
-    const back = canvas.dataset.full === 'back'
-    cam.position.set(0, full ? 1.16 : 1.55, full ? (back ? 4.05 : -4.05) : -2.38)
+    const next = canvas.dataset.full === 'back' ? PI : 0
+    if (canvas !== previousCanvas || reduced.matches) {
+      previousCanvas = canvas
+      start = target = angle = next
+      since = t - 1
+    } else if (target !== next) {
+      start = angle
+      target = next
+      since = t
+    }
+    const u = limit((t - since) / 0.55, 0, 1)
+    angle = start + (target - start) * u * u * (3 - 2 * u)
+    if (u === 1) delete canvas.dataset.spinning
+    cam.position.set(4.05 * Math.sin(angle), full ? 1.16 : 1.55, full ? -4.05 * Math.cos(angle) : -2.38)
     cam.lookAt(full ? 0 : -0.007, full ? 0.98 : 1.38, 0)
     p.pose({ kit, x: full ? 0 : -0.085, z: 0, side: 1, vx: 0, vz: 0, hitAge: 5, step: 0, jump: 0 }, t, true)
     renderer.render(scene, cam)
@@ -229,7 +278,8 @@ export class View {
     const key = menu ? [opt.arena, opt.bn, opt.player, opt.period, opt.zoom, opt.netColor].join('-') : null
     if ((lite || this.q <= 1) && menu && key === this.background) {
       const canvas = document.querySelector('#portrait')
-      if (canvas && !canvas.dataset.loaded) this.portrait(canvas, opt.player, t, opt.kit)
+      if (canvas && (!canvas.dataset.loaded || canvas.dataset.spinning))
+        this.portrait(canvas, opt.player, t, opt.kit)
       return
     }
     // The menu background is blurred under the UI. Cap only that pass,
@@ -260,7 +310,7 @@ export class View {
       return a
     })
     this.shade(active, game.pos, opt.period)
-    this.bird(game)
+    this.bird(game, this.reduceMotion.matches)
     const p = game.players[0],
       smash = game.flight?.kind === 'smash'
     let k = 1 - Math.exp(-4.6 * dt)
@@ -301,14 +351,39 @@ export class View {
       // normal playable angle before the service cue. No extra timer.
       const u = limit((game.timer - 0.33) / 2.67, 0, 1)
       const sweep = u * u * (3 - 2 * u)
-      cam.position.x -= sweep * 6.65
+      const arc = Math.sin(PI * sweep)
+      cam.position.x -= sweep * 6.65 + arc * 1.56
       cam.position.z -= sweep * 7.48
-      cam.position.y -= sweep * 4.55
+      cam.position.y -= sweep * 5.22 - arc * 0.24
       cam.lookAt(
         this.focus * (0.23 + 0.34 * close) * (1 - sweep),
         0.038 - this.look + sweep * 1.03,
         close * (1.12 + 0.38 * this.follow) * (1 - sweep),
       )
+    }
+    // The last point already has a celebration interval. Frame the winner
+    // and the nearest cheering section after any slow-motion playback.
+    if (
+      !menu &&
+      !this.reduceMotion.matches &&
+      game.outcome === 'match' &&
+      (game.phase === 'point' || game.phase === 'end')
+    ) {
+      const winner = game.players[game.winner]
+      const side = winner.x < 0 ? -1 : 1
+      const u = limit(1 - game.timer / pointDelay, 0, 1)
+      // Stay on the winner's side of the tape, even after a net kill.
+      const angle = Math.min(
+        0.21 + 0.28 * u * u * (3 - 2 * u),
+        Math.asin(limit((Math.abs(winner.z) - 0.21) / 4, 0, 1)),
+      )
+      cam.position.set(
+        winner.x - side * 4 * Math.cos(angle),
+        1.63 + 0.25 * u,
+        winner.z - winner.side * 4 * Math.sin(angle),
+      )
+      cam.lookAt(winner.x, 1.48, winner.z)
+      cam.zoom = 1
     }
     cam.updateProjectionMatrix()
     r.render(scene, cam)

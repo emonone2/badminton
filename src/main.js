@@ -682,7 +682,7 @@ function result() {
       Array.from(
         { length: 55 },
         (_, i) =>
-          `<i style="left:${Math.random() * 95}%;background:${['#fff2ae', '#fa7539', '#f6b63e', '#fff', '#34ceaa'][i % 5]};animation-delay:-${Math.random() * 3}s"></i>`,
+          `<i style="--flight:${2.2 + Math.random() * 1.5}s;--drift:${Math.random() * 144 - 72}px;left:${Math.random() * 95}%;background:${['#fff2ae', '#fa7539', '#f6b63e', '#fff', '#34ceaa'][i % 5]};animation-delay:-${Math.random() * 3}s"></i>`,
       ).join('') +
       '</div>'
     : ''
@@ -760,8 +760,9 @@ function pointText() {
                 ? tr('Your point!', 'তোমার পয়েন্ট!')
                 : tr('Point lost', 'পয়েন্ট হারালে')
   return (
+    '<span class="point-call">' +
     text +
-    '<small>' +
+    '</span><small>' +
     name(game.players[game.winner].id, game.players[game.winner].kit) +
     ' +' +
     num(1) +
@@ -857,6 +858,8 @@ function clearInputs() {
 function show(s) {
   clearInputs()
   if (['help', 'profile', 'settings'].includes(s) && screen !== s && screen !== 'locker') from = screen
+  ui.classList.toggle('arrive', screen !== s)
+  ui.classList.toggle('show-athlete', s === 'profile' && screen === 'profile')
   screen = s
   document.documentElement.lang = opt.bn ? 'bn' : 'en'
   document.body.className = ['court', 'pause', 'result'].includes(s) ? '' : 'menu'
@@ -896,6 +899,7 @@ function activate(action) {
   if (action === 'turn') {
     const canvas = $('#portrait')
     canvas.dataset.full = canvas.dataset.full === 'back' ? 'front' : 'back'
+    canvas.dataset.spinning = '1'
     delete canvas.dataset.loaded
     return
   }
@@ -911,7 +915,7 @@ function activate(action) {
     return
   }
   if (action === 'play-live') {
-    location.assign('https://emonone2.github.io/badminton/?v=1.5')
+    location.assign('https://emonone2.github.io/badminton/?v=1.6')
     return
   }
   if (action === 'online') {
@@ -1232,6 +1236,7 @@ function frame(ms) {
   const replay = game.replay?.sample(game)
   if (court && screen === 'court') {
     const hud = $('.hud')
+    hud.classList.toggle('decided', game.phase === 'point' && game.outcome === 'match')
     if (replay) $('#hint').style.setProperty('--progress', replay.progress)
     if (hud.classList.contains('replaying') !== !!replay) {
       hud.classList.toggle('replaying', !!replay)
@@ -1263,11 +1268,18 @@ async function start() {
   // Paint the menu before creating either renderer. Decode the two rigs
   // alongside the fonts. The opening never holds up a tap or a key.
   const loader = $('#loader')
+  const reveal = () => {
+    if (screen === 'home') ui.classList.add('arrive')
+  }
   const dismiss = () => {
+    reveal()
     loader.remove()
     window.removeEventListener('pointerdown', dismiss)
     window.removeEventListener('keydown', dismiss)
   }
+  loader.addEventListener('animationstart', (e) => {
+    if (e.target === loader) reveal()
+  })
   loader.addEventListener('animationend', (e) => {
     if (e.target === loader) dismiss()
   })
@@ -1277,9 +1289,7 @@ async function start() {
   resize()
   newGame()
   show('home')
-  const opened = loader.getAnimations?.({ subtree: true })?.[0]?.currentTime ?? 0
-  loader.style.setProperty('--remaining', Math.max(0, 610 - opened) + 'ms')
-  loader.classList.add('ready')
+  const opening = loader.querySelector('.opening-court').getAnimations?.()[0]
   window.addEventListener('resize', resize)
   await Promise.all([
     loadRigs(),
@@ -1291,6 +1301,11 @@ async function start() {
   resize()
   const canvas = $('#portrait')
   if (canvas) view.portrait(canvas, opt.player, 0, opt.kit)
+  if (loader.isConnected) {
+    const elapsed = opening?.currentTime ?? 0
+    loader.style.setProperty('--remaining', Math.max(0, 1130 - elapsed) + 'ms')
+    loader.classList.add('ready')
+  }
   lastFrame = performance.now()
   requestAnimationFrame(frame)
 }
