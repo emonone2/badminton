@@ -126,3 +126,20 @@ test('quick queue pairs two people, rejects forged scores, stops on release, pau
   assert.equal(guest.game.winner, 1)
   assert.deepEqual(guest.game.score.points, [0, 1])
 })
+
+test('a guest can jump and smash with back-to-back input packets', async (t) => {
+  const open = await fixture(t)
+  const a = await open('quick')
+  const b = await open('quick', { assist: true })
+  await a.wait('frame', (m) => m.match?.phase === 'serve')
+  a.send({ type: 'action', shot: 'clear', aim: { x: -1, depth: 4.4 } })
+  await b.wait('frame', (m) => m.time >= 0.88)
+  const hit = a.wait('frame', (m) => m.match?.hits === 2)
+  b.send({ type: 'action', shot: 'jump' })
+  b.send({ type: 'action', shot: 'smash', aim: { x: 2, depth: 5.9 } })
+  const { match } = await hit
+  assert.equal(match.last, 'jumpSmash')
+  assert.equal(match.flight.x, -2)
+  assert.equal(match.flight.z, 5.9)
+  assert.ok(match.flight.launchSpeed > 30)
+})

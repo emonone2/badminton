@@ -416,6 +416,7 @@ export function makeArena(scene, lite) {
   const rim = new T.DirectionalLight(0xffdeba, 0)
   rim.position.set(3, 5, 11)
   scene.add(rim)
+  let rimPower
   const audience = makeCrowd(scene, rand(149), lite)
   let current = ''
   function set(arena, bn, time, depth) {
@@ -438,7 +439,7 @@ export function makeArena(scene, lite) {
     sun.position.set(...light.position)
     sun.castShadow = outdoor
     rim.color.setHex([0xffefcd, 0xffc094, 0xc3d5ff][time])
-    rim.intensity = outdoor ? [0.12, 0.58, 0.5][time] : 0.2
+    rimPower = outdoor ? [0.12, 0.76, 0.88][time] : 0.35
     scene.fog.color.setHex(light.haze)
     scene.fog.near = light.near
     scene.fog.far = light.far
@@ -471,6 +472,7 @@ export function makeArena(scene, lite) {
   return {
     set,
     update(t, game, venue) {
+      rim.intensity = rimPower + (game.replaying ? 1.15 * (1 - game.progress) : 0)
       audience(t, game, venue)
       if (venue === 3) hall.wind.value = t
       else street.specks.position.y = Math.sin(t * 0.48) * 0.42

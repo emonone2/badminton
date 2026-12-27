@@ -1401,14 +1401,29 @@ kbd {
   flex: 1;
 }
 .hud.replaying #hint {
+  top: auto;
+  bottom: 34px;
+  margin: 0;
+  overflow: hidden;
+  background: #071830ed;
   border-color: #ffd265;
   color: #ffdf76;
   font-weight: 800;
 }
+.hud.replaying #hint::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: #ffd265;
+  transform: scaleX(var(--progress));
+  transform-origin: left;
+}
 .replaying .action,
 .replaying #stick,
 .replaying #jump {
-  opacity: 0.18;
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* Home uses one flexible column so tall phones can show more of the court. */

@@ -157,9 +157,9 @@ function portrait() {
     const p = all[id]
     const full = canvas.hasAttribute('data-full')
     const back = canvas.dataset.full === 'back'
-    cam.position.set(0, full ? 1.16 : 1.55, full ? (back ? 4.05 : -4.05) : -2.27)
-    cam.lookAt(full ? 0 : 0.045, full ? 0.98 : 1.38, 0)
-    p.pose({ kit, x: -0.085, z: 0, side: 1, vx: 0, vz: 0, hitAge: 5, step: 0, jump: 0 }, t, true)
+    cam.position.set(0, full ? 1.16 : 1.55, full ? (back ? 4.05 : -4.05) : -2.38)
+    cam.lookAt(full ? 0 : -0.007, full ? 0.98 : 1.38, 0)
+    p.pose({ kit, x: full ? 0 : -0.085, z: 0, side: 1, vx: 0, vz: 0, hitAge: 5, step: 0, jump: 0 }, t, true)
     renderer.render(scene, cam)
     const c = canvas.getContext('2d')
     c.clearRect(0, 0, 300, 450)
@@ -248,14 +248,14 @@ export class View {
     if (!this.arena) this.arena = makeArena(scene, lite)
     this.arena.set(opt.arena, opt.bn, opt.period, r.shadowMap.enabled)
     this.arena.update(t, game, opt.arena)
-    const poseTime = game.replaying ? game.flight.t : t
+    const poseTime = game.replaying ? game.progress * 0.65 : t
     this.models.forEach((m) => (m.root.visible = false))
-    const active = game.players.map((p) => {
-      let id = p.id
-      if (!this.models[id]) this.models[id] = optimize(new Athlete(scene, athletes[id]))
+    const active = game.players.map((p, i) => {
+      const id = p.id + (i && p.id === game.players[0].id ? athletes.length : 0)
+      if (!this.models[id]) this.models[id] = optimize(new Athlete(scene, athletes[p.id]))
       const a = this.models[id]
       a.root.visible = true
-      a.pose(p, poseTime)
+      a.pose(p, poseTime, false, game.pos, game.phase === 'serve' && p === game.players[game.receiver])
       a.root.updateMatrixWorld(true)
       return a
     })
@@ -277,6 +277,25 @@ export class View {
     cam.position.set(this.focus, 8.26 + this.follow * 0.47, 16.43 + this.follow - this.smashZoom * 0.51)
     // Reframe toward the near baseline at high zoom, particularly on narrow screens.
     cam.lookAt(this.focus * (0.23 + 0.34 * close), 0.038 - this.look, close * (1.12 + 0.38 * this.follow))
+    if (game.replaying && !this.reduceMotion.matches && game.replay?.flight?.curve) {
+      // Cut to a three-quarter view at takeoff. Pull out smoothly to
+      // follow the shuttle across the tape and show where it landed.
+      const hitter = game.players[game.winner]
+      const u = limit((game.progress - 0.21) / 0.68, 0, 1)
+      const closeup = 1 - u * u * (3 - 2 * u)
+      const side = hitter.side
+      const far = cam.position.clone()
+      const lateral = game.replay.flight.from.x > 0 ? -1 : 1
+      cam.position.set(hitter.x + lateral * 2.65, 3.1, hitter.z + (side > 0 ? 5.05 : 6.05))
+      cam.position.lerp(far, 1 - closeup)
+      const elevation = Math.max(0, game.pos.y - 2.8)
+      cam.lookAt(
+        hitter.x * closeup * 0.89,
+        (1.55 + 0.82 * elevation) * closeup,
+        (hitter.z - side * 0.62) * closeup,
+      )
+      cam.zoom = 1 + 0.14 * closeup
+    }
     if (!menu && game.phase === 'count' && !this.reduceMotion.matches) {
       // Start beside the net, sweep above the court and ease into the
       // normal playable angle before the service cue. No extra timer.

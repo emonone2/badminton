@@ -403,13 +403,13 @@ function help() {
     [
       'Lift it deep to push your rival back.',
       'Land it just behind the net.',
-      'Attack a high return. Jump first for extra power.',
+      'High return? Jump + Smash (Space + K) for extra speed.',
       'Reach low or distant shots.',
     ],
     [
       'উঁচু শটে প্রতিপক্ষকে পেছনে ঠেলো।',
       'নেটের কাছেই শাটল ফেলো।',
-      'উঁচু শাটলে মারো। শক্তি বাড়াতে আগে লাফাও।',
+      'উঁচু শাটলে লাফ + স্ম্যাশ (Space + K) দিলে গতি বাড়বে।',
       'দূরের বা নিচু শাটল বাঁচাও।',
     ],
   )
@@ -859,7 +859,7 @@ function activate(action) {
     return
   }
   if (action === 'play-live') {
-    location.assign('https://emonone2.github.io/badminton/?v=1.3')
+    location.assign('https://emonone2.github.io/badminton/?v=1.4')
     return
   }
   if (action === 'online') {
@@ -1115,6 +1115,15 @@ window.addEventListener('keydown', (e) => {
     markTarget(dragTarget((n % 3) - 1, 1 - Math.floor(n / 3), 1, servicePoints()))
   } else if (bindings[e.code]) {
     const id = bindings[e.code]
+    if (id === 'jump') keys.add(e.code)
+    if (
+      id === 'smash' &&
+      keys.has('Space') &&
+      !game.receiver &&
+      !game.players[0].air &&
+      game.phase === 'play'
+    )
+      action('jump')
     $('#' + id)?.classList.add('pressed')
     action(id)
   } else {
@@ -1167,10 +1176,20 @@ function frame(ms) {
   const replay = game.replay?.sample(game)
   if (court && screen === 'court') {
     const hud = $('.hud')
+    if (replay) $('#hint').style.setProperty('--progress', replay.progress)
     if (hud.classList.contains('replaying') !== !!replay) {
       hud.classList.toggle('replaying', !!replay)
-      if (replay) hint(tr('↻  Smash replay', '↻  স্ম্যাশ রিপ্লে'))
-      else hudMessage()
+      if (replay) {
+        const speed = game.replay.flight.launchSpeed
+        hint(
+          speed
+            ? tr('↻  Jump smash', '↻  জাম্প স্ম্যাশ') +
+                ' · ' +
+                num(Math.round(speed * 3.6)) +
+                tr(' km/h', ' কিমি/ঘণ্টা')
+            : tr('↻  Smash replay', '↻  স্ম্যাশ রিপ্লে'),
+        )
+      } else hudMessage()
     }
   }
   view.draw(

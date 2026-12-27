@@ -74,7 +74,7 @@ export class Score {
 }
 // Solve dv/dt = -drag*v - g with a prescribed landing position and hang time.
 export class Flight {
-  constructor(start, x, z, time, kind, forceNet = false) {
+  constructor(start, x, z, time, kind, forceNet = false, speed = 0) {
     this.from = { ...start }
     this.x = x
     this.z = z
@@ -83,6 +83,24 @@ export class Flight {
     this.drag = kind === 'smash' ? 2.25 : 1.52
     this.t = 0
     this.crossed = false
+    if (kind === 'smash' && speed > 0) {
+      // High-speed shuttle: integrate dv/dt = -c*v² along the ground.
+      // At distance D, c*v0*T = exp(c*D)-1, independent of launch speed.
+      const range = Math.hypot(x - start.x, z - start.z)
+      this.curve = Math.expm1(0.15 * range)
+      this.time = Math.max(0.145, this.curve / (0.15 * speed))
+      if (!forceNet) {
+        // The fraction of flight at the tape is fixed by geometry. Gravity
+        // contributes a term proportional to T². Add only the required loft.
+        const u = start.z / (start.z - z)
+        const line = mix(start.y, 0.032, u)
+        const lift = this.at(this.netTime()).y - line
+        if (line < 1.59 && lift > 0)
+          this.time = Math.max(this.time, Math.min(1.35, this.time * Math.sqrt((1.59 - line) / lift)))
+      }
+      this.launchSpeed = this.curve / (0.15 * this.time)
+      return
+    }
     // Add loft until the cork can clear the tape.
     if (!forceNet) {
       for (let i = 0; i < 40 && this.at(this.netTime()).y < 1.635; i++) this.time += 0.02
@@ -90,9 +108,21 @@ export class Flight {
   }
   netTime() {
     const f = this.from.z / (this.from.z - this.z)
+    if (this.curve) return (this.time * Math.expm1(f * Math.log1p(this.curve))) / this.curve
     return -Math.log(1 - f * (1 - Math.exp(-this.time * this.drag))) / this.drag
   }
   at(t) {
+    if (this.curve) {
+      const b = this.curve / this.time
+      const k = Math.log1p(b * t) / Math.log1p(this.curve)
+      // Apply the same instantaneous drag to vertical velocity plus gravity.
+      const arc = (13.8 / (4 * b * b)) * (k * this.curve * (2 + this.curve) - b * t * (2 + b * t))
+      return {
+        x: mix(this.from.x, this.x, k),
+        z: mix(this.from.z, this.z, k),
+        y: mix(this.from.y, 0.032, k) + arc,
+      }
+    }
     const d = this.drag,
       g = 13.8 / d,
       k = -Math.expm1(-d * t) / -Math.expm1(-d * this.time)
@@ -122,6 +152,7 @@ function player(side, id) {
     jump: 0,
     air: 0,
     impact: 0,
+    powerHit: 0,
     tiltX: 0,
     tiltZ: 0,
     step: 0,
@@ -196,6 +227,20 @@ export class Rally {
     this.request = { shot, aim: targetFor(aim), life: shot === 'dive' ? 0.71 : 1.1 }
   }
   jump(p) {
+    // During a guided run, plant the foot before take-off. Otherwise
+    // the previous sprint speed would carry the player past the shuttle.
+    if (this.assist?.started && this.players[this.receiver] === p) {
+      const f = this.flight
+      const contact = Math.max(f.t, f.contact(2.5))
+      const landing = f.at(contact)
+      const t = Math.max(0.25, contact - f.t)
+      const vx = (landing.x - p.x) / t
+      const vz = (landing.z + p.side * 0.35 - p.z) / t
+      const factor = Math.min(1, 5.5 / Math.max(0.01, Math.hypot(vx, vz)))
+      p.vx = vx * factor
+      p.vz = vz * factor
+      this.assist = null
+    }
     p.air = jumpDuration
     this.emit('jump')
   }
@@ -213,7 +258,7 @@ export class Rally {
       z,
       duration,
       netFault = false
-    let jumping = p.jump > 0.14
+    const jumping = p.air > 0 || p.jump > 0.14
     if (serve) {
       x = -s * (this.score.points[i] % 2 === 0 ? 1 : -1) * (1 + rand() * 0.94)
       z = shot === 'drop' ? 2.6 : 5.65
@@ -266,11 +311,16 @@ export class Rally {
     p.hitX = (this.pos.x - p.x) * s
     p.hitZ = (this.pos.z - p.z) * s
     p.wind = 0
-    this.last = shot === 'smash' && jumping ? 'jumpSmash' : shot
     this.phase = 'play'
     this.hits++
     this.request = null
-    this.flight = new Flight(this.pos, x, -s * z, duration, shot, netFault)
+    // A high contact on a jump drives the shuttle steeply. Low contacts
+    // keep the net fault and the ordinary reach rules.
+    const overhead = jumping && shot === 'smash' && h >= 1.45 && !p.dive
+    this.last = overhead ? 'jumpSmash' : shot
+    const speed = overhead ? ((39 + 0.22 * a.power + 9 * p.jump) * rackets[p.kit.racket].power) / 100 : 0
+    this.flight = new Flight(this.pos, x, -s * z, duration, shot, netFault, speed)
+    p.powerHit = overhead ? 1 : 0
     this.receiver = 1 - i
     this.assist = this.planRun()
     this.replay?.record(this)
@@ -458,7 +508,7 @@ export class Rally {
       }
       this.move(b, (tx - b.x) * 3.8, (tz - b.z) * 3.8, dt, [3.35, 4.25, 5.35, 6.2][this.level])
     }
-    if (f.kind === 'smash') this.replay?.record(this)
+    this.replay?.record(this)
     if (!f.crossed && f.t >= f.netTime()) {
       if (f.at(f.netTime()).y <= 1.55) {
         this.point(this.receiver, 'net')
@@ -493,6 +543,9 @@ export class Rally {
     } else if (this.request) {
       const shot = this.request.shot,
         dive = shot === 'dive'
+      // A quick Space + K is one stroke. Give take-off a few frames
+      // when the cork is still high enough to avoid a late miss.
+      if (shot === 'smash' && p.air > jumpDuration - 0.065 && height > 2.08 && f.time - f.t > 0.16) return
       const radius = dive ? 1.85 : 1.003 + athletes[p.id].control * 0.003 + rackets[p.kit.racket].reach
       if (
         dist < radius &&

@@ -69,7 +69,7 @@ export function shadows(scene) {
     c.lineWidth = 0.031
     c.stroke()
     c.beginPath()
-    c.ellipse(...project(a.bat, 0.53), 0.11, 0.151, 0, 0, Math.PI * 2)
+    c.ellipse(...project(a.bat, 0.474), 0.108, 0.14, 0, 0, Math.PI * 2)
     c.stroke()
     target.globalAlpha = strength * 0.68
     target.drawImage(layer, 0, 0)

@@ -200,8 +200,11 @@ export function runRooms(wss, newCode, newToken) {
         const sign = index === 0 ? 1 : -1
         seat.axis = { x: m.x * sign, z: m.z * sign }
         seat.moved = room.activity = now
-      } else if (m.type === 'action' && actions.includes(m.shot) && now - (seat.lastAction || 0) >= 50) {
-        seat.lastAction = room.activity = now
+      } else if (m.type === 'action' && actions.includes(m.shot)) {
+        // One thumb can jump and the other smash in the same network tick.
+        const channel = m.shot === 'jump' ? 'lastJump' : 'lastAction'
+        if (now - (seat[channel] || 0) < 50) return
+        seat[channel] = room.activity = now
         room.game.action(m.shot, index, m.aim)
       }
     })

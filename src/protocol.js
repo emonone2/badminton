@@ -20,6 +20,7 @@ export const fields = [
   'tiltX',
   'tiltZ',
   'impact',
+  'powerHit',
 ]
 export const actions = ['jump', 'clear', 'drop', 'smash', 'dive']
 export function snapshot(g, full, events) {

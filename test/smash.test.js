@@ -84,3 +84,73 @@ test('guest replay mirrors the actual hit with the two players in the correct ki
   assert.equal(replay.players[1].kit.racket, 2)
   assert.deepEqual(guest.game.score.points, [0, 1])
 })
+
+function highReturn(jump, racket = 0) {
+  const game = new Rally({ player: 0, rival: 1, level: 0, kits: [{ racket }] }, () => {})
+  const f = new Flight({ x: 0, y: 1.9, z: -4 }, 0.2, 5.05, 1.8, 'clear')
+  f.crossed = true
+  f.t = f.contact(2.72) - 0.24
+  Object.assign(game, { phase: 'play', hits: 1, receiver: 0, flight: f, pos: f.at(f.t) })
+  Object.assign(game.players[0], { x: 0, z: 5.15 })
+  if (jump) game.action('jump')
+  game.action('smash', 0, { x: 2.2, depth: 5.7 })
+  while (game.hits === 1 && game.phase === 'play') game.update(1 / 120, idle)
+  assert.equal(game.hits, 2)
+  game.aiDelay = game.aiTime = 10
+  return game
+}
+
+test('jump and smash on the same tick accelerate a high shot and keep its chosen landing point', () => {
+  const plain = highReturn(false).flight
+  const g = highReturn(true)
+  const f = g.flight
+  assert.equal(g.last, 'jumpSmash')
+  assert.ok(f.time < plain.time * 0.6)
+  assert.ok(f.launchSpeed > 50 && f.launchSpeed < highReturn(true, 2).flight.launchSpeed)
+  assert.ok(f.launchSpeed > highReturn(true, 1).flight.launchSpeed)
+  assert.ok(f.at(f.netTime()).y > 1.55)
+  const step = (t) => {
+    const a = f.at(t),
+      b = f.at(t + 0.005)
+    return Math.hypot(b.x - a.x, b.z - a.z)
+  }
+  assert.ok(step(0) > 2 * step(f.time - 0.005))
+  const landing = f.at(f.time)
+  assert.ok(
+    Math.abs(landing.x - 2.2) < 1e-6 &&
+      Math.abs(landing.z + 5.7) < 1e-6 &&
+      Math.abs(landing.y - 0.032) < 1e-6,
+  )
+})
+test('a clean jump winner shows takeoff, contact and landing and awards exactly one point', () => {
+  const g = highReturn(true)
+  const winner = g.flight
+  while (g.phase === 'play') g.update(1 / 120, idle)
+  const intro = g.replay.sample(g)
+  assert.equal(intro.receiver, 0)
+  assert.equal(intro.flight.kind, 'clear')
+  assert.ok(intro.players[0].air > 0)
+  g.update(0.55, idle)
+  const hit = g.replay.sample(g)
+  assert.equal(hit.receiver, 1)
+  assert.equal(hit.players[0].powerHit, 1)
+  assert.equal(hit.flight.launchSpeed, winner.launchSpeed)
+  g.update(replayDuration - 0.56, idle)
+  assert.ok(Math.abs(g.replay.sample(g).pos.z - winner.z) < 0.1)
+  g.update(0.02, idle)
+  assert.equal(g.replay.sample(g), null)
+  assert.deepEqual(g.score.points, [1, 0])
+})
+test('low shots cannot earn jump power, and a returned jump smash does not replay', () => {
+  const g = highReturn(true)
+  g.strike(1, 'clear')
+  g.point(1, 'in')
+  assert.equal(g.replay.sample(g), null)
+  const low = launch(0)
+  low.players[1].air = 0.6
+  low.pos = { x: 0, y: 0.72, z: -3 }
+  low.strike(1, 'smash')
+  assert.equal(low.last, 'smash')
+  assert.equal(low.players[1].powerHit, 0)
+  assert.equal(low.flight.curve, undefined)
+})

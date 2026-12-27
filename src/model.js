@@ -1,4 +1,6 @@
-import { uniform, rackets } from './equipment.js'
+import { poseArms } from './stroke.js'
+import { uniform } from './equipment.js'
+import { racket } from './racket.js'
 import { plantLeg } from './footwork.js'
 import { inflateSync } from 'three/addons/libs/fflate.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -66,45 +68,6 @@ export function rod(parent, color, from, to, r, r2 = r) {
   m.quaternion.setFromUnitVectors(V(0, 1, 0), delta.normalize())
   return m
 }
-const hoops = rackets.map(({ thickness }) => new T.TorusGeometry(0.126, 0.012 * thickness, 8, 44))
-function racket(p) {
-  const color = new T.MeshBasicMaterial()
-
-  rod(p, 0x171525, V(0, -0.075, 0), V(0, 0.116, 0), 0.019)
-  rod(p, color, V(0, 0.116, 0), V(0, 0.382, 0), 0.009, 0.006)
-  rod(p, 0x252133, V(0, 0.2, 0), V(0, 0.364, 0), 0.006)
-  const head = group(p)
-  const ring = shape(head, hoops[0], color, 0, 0.531, 0)
-  ring.scale.y = 1.36
-  const rim = shape(head, new T.TorusGeometry(0.118, 0.004, 6, 40), 0x211828, 0, 0.531, 0)
-  rim.scale.y = 1.36
-  decal(
-    head,
-    graphic(128, 160, (ctx, w, h) => {
-      ctx.beginPath()
-      ctx.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, 7)
-      ctx.clip()
-      ctx.fillStyle = '#f3eeee37'
-      ctx.fillRect(0, 0, w, h)
-      ctx.fillStyle = '#fff6dfdb'
-      for (let i = 0; i < h; i += 9) {
-        ctx.fillRect(i, 0, 1.6, h)
-        ctx.fillRect(0, i, w, 1.6)
-      }
-    }),
-    0,
-    0.531,
-    0,
-    0.24,
-    0.32,
-  )
-  return ({ frame, racket }) => {
-    color.color.setHex(frame)
-    head.scale.x = rackets[racket].width
-    ring.geometry = hoops[racket]
-  }
-}
-
 // The GLBs use local joint pivots. U encodes a uniform/skin palette slot,
 // V holds baked occlusion. Keep these shared buffers immutable across kits.
 let rigs
@@ -175,7 +138,8 @@ export class Athlete {
       m.material = material
     })
     const body = this.body
-    this.head.scale.set(a.number === 11 ? 0.96 : 1.07, a.number === 7 ? 0.986 : 1.025, 1)
+    this.head.position.y -= 0.018
+    this.head.scale.set(a.number === 11 ? 0.96 : 1.07, a.number === 7 ? 0.98 : 1.01, 1)
     body.scale.x = a.number === 7 ? 1.025 : a.number === 9 ? 0.93 : 1
     if (a.number === 9 || a.number === 3)
       shape(
@@ -189,8 +153,8 @@ export class Athlete {
         1,
         1.22,
       )
-    if (a.number === 11) orb(this.head, a.hair, 0.016, 0.119, -0.021, 0.084, 0.058, 0.088).rotation.z = -0.32
-    this.bat = group(this.arms[1].hand)
+
+    this.bat = group(this.arms[1].hand, -0.012, -0.014, -0.009)
     this.setRacket = racket(this.bat)
     this.ink = graphic(256, 256, () => {})
     decal(body, this.ink, 0, 0.345, 0.134, 0.304, 0.277)
@@ -229,7 +193,7 @@ export class Athlete {
     ctx.fillText(a.number, 128, 215)
     this.ink.needsUpdate = true
   }
-  pose(p, t, preview = false) {
+  pose(p, t, preview = false, shuttle = null, serving = false) {
     this.dress(p.kit)
     const { root, body, head, hips } = this
     const s = p.side,
@@ -242,126 +206,75 @@ export class Athlete {
     const shift = p.tiltX || 0,
       drive = p.tiltZ || 0
     const load = 0.035 * Math.hypot(shift, drive)
+    const breath = Math.sin(2.47 * t + this.base.number)
+    const ready = preview || p.mood || up || p.dive ? 0 : 1 - run
     const bob =
-      -cushion - load - landing + 0.012 * Math.sin(3 * t) + run * (0.03 * Math.sin(2 * p.step - 2.62) - 0.052)
+      -cushion -
+      load -
+      landing +
+      0.0065 * breath -
+      0.028 * ready +
+      run * (0.03 * Math.sin(2 * p.step - 2.62) - 0.052)
     const dive = p.dive ? Math.sin((PI * p.dive) / 0.75) : 0,
       win = p.mood > 0,
       lose = p.mood < 0
-    const hit = limit(1 - p.hitAge / 0.51, 0, 1),
+    const hit = p.approach ?? limit(1 - p.hitAge / 0.56, 0, 1),
       high = p.reach > 1.63,
       back = p.lean < 0
+    const lift = shuttle ? limit((shuttle.y - up - 1.1) / 0.82, 0, 1) : 1
+    const cock = p.mood || preview ? 0 : (1 - hit) * Math.max((p.wind || 0) * lift, up * 1.32)
+    const whip = (back ? -1 : 1) * hit * Math.sin(1.03 + p.hitAge * 6.2)
     const celebrate = win ? 0.083 * Math.max(0, Math.sin(t * 8)) : 0
     root.position.set(p.x, 0, p.z)
     root.rotation.y = s < 0 ? PI : 0
-    hips.position.y = 0.893 + bob + up + celebrate - dive * 0.52 - (lose ? 0.06 : 0)
+    hips.position.y = (preview ? 0.91 : 0.892) + bob + up + celebrate - dive * 0.52 - (lose ? 0.06 : 0)
     hips.rotation.x = -dive * 1.06
     hips.rotation.z = -(p.vx * s) * 0.018 - shift * 0.104
     hips.rotation.y = run * (0.11 * swing - 0.048 * p.vx * s) * (1 - hit)
+    hips.rotation.y += preview ? 0.13 : 0.23 * whip - 0.16 * cock
+    body.scale.y = 1 + breath * 0.006
+    body.scale.z = 1 + breath * 0.012
     body.rotation.x =
-      (preview ? 0.018 : -0.118) +
+      (preview ? 0.012 : -0.148) +
+      cock * 0.162 +
       p.vz * s * 0.022 +
       drive * 0.16 -
       cushion * 1.17 -
       run * 0.055 +
-      (high ? 0.23 : -0.42) * hit -
+      (high ? 0.18 : -0.4) * hit -
+      (p.powerHit ? 0.33 : 0.15) * hit * Math.sin(p.hitAge * 7.1) -
       (lose ? 0.35 : 0)
     const turn = limit(p.vx * s * 0.07, -0.42, 0.42)
-    body.rotation.z = -shift * 0.064
+    body.rotation.z = -shift * 0.064 + 0.135 * cock - 0.15 * whip + (preview ? 0.023 : 0)
     body.rotation.y =
       -turn -
       hips.rotation.y +
       (preview ? 0.31 : 0.11) +
       swing * run * 0.11 +
-      (back ? -0.87 : 0.82) * hit -
-      (preview ? 0.04 : 0.16) * Math.sin(t * 3)
-    head.rotation.x = -body.rotation.x * 0.65 + (preview ? -0.055 : 0.12) - (lose ? 0.48 : 0)
-    head.rotation.y = preview ? -0.255 : -body.rotation.y * 0.62 + p.x * s * 0.12
+      0.76 * whip -
+      0.58 * cock -
+      0.033 * breath
+    // The head follows the shuttle as the shoulders turn away to wind up.
+    const sideLook = shuttle ? Math.atan2((p.x - shuttle.x) * s, Math.max(1, (p.z - shuttle.z) * s)) : 0
+    const pitch = shuttle
+      ? Math.atan2(shuttle.y - 1.6 - up, Math.max(1.5, Math.hypot(p.x - shuttle.x, p.z - shuttle.z)))
+      : 0
+    head.rotation.x =
+      -body.rotation.x * 0.72 + (preview ? -0.039 : limit(pitch, -0.26, 0.64)) - (lose ? 0.47 : 0)
+    head.rotation.y = preview
+      ? -0.38 + 0.04 * breath
+      : limit(sideLook * 0.72 - body.rotation.y * 0.71 - hips.rotation.y, -0.94, 0.94)
+    head.rotation.z = -body.rotation.z * 0.56 + 0.017 * breath
     for (let j = 0; j < 2; j++) {
       const dir = j ? 1 : -1,
         { leg, knee, shoe } = this.legs[j]
-      const phase = swing * dir * run
       if (up || dive) {
-        const stretch = up * (dir > 0 ? 1.23 : -0.72)
+        const stretch = up * dir * (1.06 - 1.32 * limit((0.34 - p.air) / 0.28, 0, 1))
         leg.rotation.set(0.31 + landing * 3.1 + stretch - dive * 0.22, 0, dir * (0.122 + 0.18 * dive))
-        knee.rotation.set(-0.53 - landing * 5.8 - up * 0.74 - 0.3 * dive, 0, 0)
+        knee.rotation.set(-0.53 - landing * 5.8 - up * 0.74 - 0.3 * dive - up * (dir < 0 ? 0.6 : 0.04), 0, 0)
         shoe.rotation.set(-0.05 - knee.rotation.x * 0.28, 0, 0)
       } else plantLeg(hips, this.legs[j], j, p, speed)
-      const { arm, elbow, hand } = this.arms[j]
-      let lift = 0.34 - phase * p.vz * s * 0.102 + Math.sin(t * 3) * 0.07,
-        wide = 0.18 + Math.abs(p.vx) * 0.065,
-        flex = 0.8
-      if (j) {
-        lift = 0.47 - phase * p.vz * s * 0.084
-        wide = 0.51
-        flex = 1.12
-        if (preview) {
-          lift = 0.18
-          wide = 0.56
-          flex = 1.15
-        }
-        if (p.wind) {
-          lift += p.wind * 1.08
-          wide += p.wind * 0.34 * p.lean
-          flex -= p.wind * 0.72
-        }
-        if (hit) {
-          const end = 1 - hit
-          lift = mix(lift, high ? 2.68 - 2.31 * end : 1.18 + 0.38 * end, Math.min(1, hit * 3))
-          wide = mix(wide, (back ? -0.73 : 0.73) - end * 1.34, hit)
-          flex = mix(flex, 0.16 + end * 0.83, hit)
-        }
-        if (dive) {
-          lift = 1.23
-          flex = 0.1
-        }
-      } else if (hit || up) {
-        lift = 0.51 + up
-        wide = 0.71
-      }
-      if (win) {
-        wide = 0.58
-        lift = 2.41 + 0.38 * Math.sin(t * 8)
-        flex = 0.43
-      }
-      if (lose) {
-        lift = -0.1
-        wide = 0.092
-        flex = 0.26
-      }
-      arm.rotation.set(lift, 0, dir * wide, 'XZY')
-      elbow.rotation.x = flex
-      if (j) {
-        let bat = this.bat
-        hand.updateWorldMatrix(true, false)
-        const rot = hand.getWorldQuaternion(new T.Quaternion()).invert()
-        const q = root.getWorldQuaternion(new T.Quaternion())
-        const toward = V(preview ? -0.02 : 0.21, 1, preview ? -0.036 : -0.23)
-        if (hit) {
-          const shoulder = arm.getWorldPosition(V())
-          const contact = V(p.hitX, p.reach, p.hitZ).applyQuaternion(q).add(root.position)
-          contact.y += up
-          const line = contact.clone().sub(shoulder)
-          // Align the racket head to the shuttle in world space, then recover.
-          const target = new T.Quaternion().setFromUnitVectors(V(0, -1, 0), line.clone().normalize())
-          const local = body.getWorldQuaternion(new T.Quaternion()).invert().multiply(target)
-          const blend = limit(1 - p.hitAge / 0.23, 0, 1)
-          arm.quaternion.slerp(local, blend)
-          elbow.rotation.x *= 1 - blend
-          hand.updateWorldMatrix(true, false)
-          rot.copy(hand.getWorldQuaternion(new T.Quaternion())).invert()
-          toward.copy(contact.sub(hand.getWorldPosition(V()))).applyQuaternion(q.clone().invert())
-          toward.y -= 0.69 * (1 - hit)
-        }
-        if (dive || lose) toward.set(0.35, -1, -0.7)
-        bat.quaternion
-          .copy(rot)
-          .multiply(q)
-          .multiply(new T.Quaternion().setFromUnitVectors(V(0, 1, 0), toward.normalize()))
-        bat.rotateY(0.24)
-      }
     }
+    poseArms(this, p, t, preview, serving, run, swing, dive, hit, cock)
   }
-}
-function mix(x, y, t) {
-  return x + (y - x) * t
 }
