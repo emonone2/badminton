@@ -1,16 +1,56 @@
-# BADMINTON
+<div align="center">
+  <img src="src/brand.svg" width="96" alt="Golden shuttlecock">
+  <h1>BADMINTON</h1>
+  <p><strong>ফজলুল হক হলের কোর্টে আজ কার সার্ভ?</strong></p>
+  <p>3D singles under the floodlights · বাংলা ও English · Web & Android</p>
+  <p>
+    <a href="https://emonone2.github.io/badminton/?v=1.6"><strong>▶ সরাসরি খেলো · Play now</strong></a>
+    &nbsp; · &nbsp;
+    <a href="https://github.com/emonone2/badminton/raw/refs/heads/main/downloads/BADMINTON.apk?v=1.6"><strong>↓ Android APK v1.6</strong></a>
+  </p>
+  <p>ব্রাউজারে খেলতে ডাউনলোড লাগে না। APK-এর জন্য Android 8.0 বা পরের সংস্করণ লাগবে।</p>
+</div>
 
-Play singles in Bangla or English on a Three.js court. Choose a local opponent or play another person through the Node.js server. The **Hall** venue is based on the supplied courtyard photos. You can also play in Dhaka, Arena or League (formerly Night).
+## কোর্টের এক ঝলক · Screenshots
 
-## Play now
+| খেলোয়াড় বাছাই | রাতের কোর্ট | ম্যাচ জয়ের মুহূর্ত |
+| :---: | :---: | :---: |
+| ![Bangla home screen with player stats and match choices](docs/screenshots/home.png) | ![Night match with the scoreboard, yellow net and touch controls](docs/screenshots/court.png) | ![Winner raising the racket as spectators applaud](docs/screenshots/victory.png) |
 
-**[Android APK v1.6 ডাউনলোড করুন](https://github.com/emonone2/badminton/raw/refs/heads/main/downloads/BADMINTON.apk?v=1.6)** · Android 8.0+
+ফজলুল হক হলের উঠানের ছবি থেকে তৈরি কোর্টে সন্ধ্যা নামলেই ফ্লাডলাইট জ্বলে ওঠে। লম্বা ক্লিয়ারে প্রতিপক্ষকে পেছনে পাঠাও, তারপর নেটের কাছে ড্রপ দাও। উঁচু শাটল ফেরত এলে লাফিয়ে স্ম্যাশ করো। জাম্প স্ম্যাশে সরাসরি পয়েন্ট পেলে শটটা আবার দেখবে স্লো মোশনে।
 
-**[Play in your browser](https://emonone2.github.io/badminton/?v=1.6)** — open on mobile or desktop without downloading.
+Play a seven-point match against the computer, take on three opponents in a street tournament, or invite a friend for a best-of-three match. Choose **Hall**, **Dhaka**, **Arena** or **League** at dusk or at night.
 
-**[মোবাইলে সরাসরি খেলো](https://emonone2.github.io/badminton/?v=1.6)** — ডাউনলোড লাগবে না। বন্ধুর সঙ্গে খেলতে Online Multiplayer থেকে রুম তৈরি করে কোড শেয়ার করো। দুজনেই পেজ খোলা রাখো।
+### প্রথম ম্যাচ · Quick start
 
-[Download the standalone game](https://github.com/emonone2/badminton/raw/refs/heads/main/index.html). Save as `BADMINTON.html` and open in a current browser with WebGL 2 and hardware acceleration. Some phone file viewers show a preview only. A hosted copy works directly in the browser. All solo modes, fonts, models and audio are bundled into the HTML.
+1. **নিজের খেলোয়াড় সাজাও।** প্লেয়ার কার্ডে ট্যাপ করে নাম, জার্সি আর র‍্যাকেট বদলাও। ইংরেজিতে খেলতে **EN** চাপো।
+2. **শটের দিক ঠিক করো।** বিপক্ষের কোর্টে ট্যাপ করে শট বেছে নাও। সোনালি বৃত্ত তোমার লক্ষ্য দেখায়। নীল বৃত্ত দেখায় শাটল কোথায় পড়বে।
+3. **বন্ধুকে ডাকো।** অনলাইন মাল্টিপ্লেয়ারে রুম তৈরি করে ছয় অঙ্কের কোডটা বন্ধুকে দাও। বন্ধু যোগ দিলে দুজনেই **Ready** চাপো। ম্যাচ চলার সময় দুজনেরই গেম খোলা রাখো।
+
+## Play a friend from Android or GitHub Pages
+
+Open the Android app or [BADMINTON](https://emonone2.github.io/badminton/) on both phones. Select Online Multiplayer. Choose Create room on one phone, enter the six digits on the other, then tap Join. Both players should tap Ready and keep the tab visible. The creator runs the match, so closing their tab ends it.
+
+Private rooms on Android and Pages use PeerJS Cloud for signalling and WebRTC for game data. The peers can see each other's IP address. Only share the code with a trusted friend. Service outages, network restrictions and mobile backgrounding can interrupt the game. Try a different network if pairing fails. Quick match and independent server hosting require a Node service.
+
+## Controls
+
+| Action | Touch | Keyboard |
+| --- | --- | --- |
+| Move | Left stick | WASD or arrows |
+| Aim | Tap the far court or drag a shot | 7–9 deep, 4–6 middle, 1–3 short, left to right |
+| Clear | Green | J |
+| Smash | Red | K |
+| Jump smash | Purple jump, then red smash | Hold Space and press K |
+| Drop | Yellow | L |
+| Dive | Blue | I |
+| Jump | Purple jumping-player icon above the stick | Space |
+| Zoom in or out | + / − or pinch | + / − |
+| Reset zoom | Tap the zoom value | 0 |
+| Pause or resume | Pause menu | Esc |
+
+<details>
+<summary><strong>Player guide · Rackets, aiming, footwork and replays</strong></summary>
 
 - Tap or press a key to skip the opening. In the locker, tap the full player model to turn it around. After match point the camera frames the winner and spectators. Enable reduced motion in your device settings to skip the animated entrance, orbit and camera moves.
 - Tap **EN** for English. The top four icons open the controls guide. The player card selects an athlete. Tap the mode card to change mode, venue and difficulty.
@@ -33,25 +73,14 @@ Play singles in Bangla or English on a Three.js court. Choose a local opponent o
 - Spectators follow the flight with a short delay. They shift their weight before standing, clap or wave at different tempos and settle into their seats before service. The crowd slider controls their recorded reactions.
 - Move to the blue landing ring and time a shot as the shuttle comes within reach. A white outline shows a queued shot. Without a target, tap for automatic placement with a left or right bias from the stick. Jump just before smashing a high return. Low smashes can catch the net. Dive extends your reach and has a cooldown.
 
-| Action | Touch | Keyboard |
-| --- | --- | --- |
-| Move | Left stick | WASD or arrows |
-| Aim | Tap the far court or drag a shot | 7–9 deep, 4–6 middle, 1–3 short, left to right |
-| Clear | Green | J |
-| Smash | Red | K |
-| Jump smash | Purple jump, then red smash | Hold Space and press K |
-| Drop | Yellow | L |
-| Dive | Blue | I |
-| Jump | Purple jumping-player icon above the stick | Space |
-| Zoom in or out | + / − or pinch | + / − |
-| Reset zoom | Tap the zoom value | 0 |
-| Pause or resume | Pause menu | Esc |
+</details>
 
-## Play a friend from Android or GitHub Pages
+## Offline play
 
-Open the Android app or [BADMINTON](https://emonone2.github.io/badminton/) on both phones. Select Online Multiplayer. Choose Create room on one phone, enter the six digits on the other, then tap Join. Both players should tap Ready and keep the tab visible. The creator runs the match, so closing their tab ends it.
+[Download the standalone game](https://github.com/emonone2/badminton/raw/refs/heads/main/index.html). Save as `BADMINTON.html` and open in a current browser with WebGL 2 and hardware acceleration. Some phone file viewers show a preview only. A hosted copy works directly in the browser. All solo modes, fonts, models and audio are bundled into the HTML.
 
-Private rooms on Android and Pages use PeerJS Cloud for signalling and WebRTC for game data. The peers can see each other's IP address. Only share the code with a trusted friend. Service outages, network restrictions and mobile backgrounding can interrupt the game. Try a different network if pairing fails. Quick match and independent server hosting require a Node service.
+<details>
+<summary><strong>Developer guide · Hosting, tests and asset credits</strong></summary>
 
 ## Optional dedicated server
 
@@ -102,3 +131,5 @@ Install Playwright Chromium with `npx playwright install chromium`, or set `CHRO
 - `src/sound.js` uses the uploaded match recording for Bangla calls, racket sounds and crowd reactions. Tap to unlock sound. Music, sound effects, crowd and voice have separate controls. The existing themes and movement sounds cover elements without clean source clips. See [audio guide](AUDIO.md).
 - `src/main.js`, `src/icons.js` and `src/style.css` implement bilingual menus, the lobby, HUD and controls. Settings and local records use browser storage where available.
 - `npm run build` regenerates the same self-contained HTML at `index.html` and `dist/index.html`. Three.js (MIT), Baloo 2 and Hind Siliguri (SIL Open Font License) notices are embedded. The server uses ws (MIT).
+
+</details>
