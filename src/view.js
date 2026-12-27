@@ -226,7 +226,7 @@ export class View {
   }
   draw(game, opt, t, dt, menu) {
     const { scene, cam, r } = this
-    const key = menu ? [opt.arena, opt.bn, opt.player, opt.period, opt.zoom].join('-') : null
+    const key = menu ? [opt.arena, opt.bn, opt.player, opt.period, opt.zoom, opt.netColor].join('-') : null
     if ((lite || this.q <= 1) && menu && key === this.background) {
       const canvas = document.querySelector('#portrait')
       if (canvas && !canvas.dataset.loaded) this.portrait(canvas, opt.player, t, opt.kit)
@@ -247,7 +247,7 @@ export class View {
     }
     if (!this.arena) this.arena = makeArena(scene, lite)
     this.arena.set(opt.arena, opt.bn, opt.period, r.shadowMap.enabled)
-    this.arena.update(t, game, opt.arena)
+    this.arena.update(t, game, opt.arena, opt.netColor)
     const poseTime = game.replaying ? game.progress * 0.65 : t
     this.models.forEach((m) => (m.root.visible = false))
     const active = game.players.map((p, i) => {

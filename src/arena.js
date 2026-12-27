@@ -179,6 +179,7 @@ export function makeArena(scene, lite) {
     p.add(light)
     return light
   }
+  const updateNet = courtNet(scene)
   const poles = group(scene)
   const setLamps = courtLamps(poles)
   batch(poles)
@@ -247,7 +248,6 @@ export function makeArena(scene, lite) {
     outside.wrapS = outside.wrapT = T.RepeatWrapping
     outside.repeat.set(5, 5)
     panel(court, new T.MeshLambertMaterial({ map: outside }), 0, -0.017, 0, 45, 42).rotation.x = -PI / 2
-    courtNet(court, 6.25)
     for (const s of [-1, 1]) {
       const x = s * 3.13
       box(court, 0x483023, x, 0.8, 0, 0.046, 1.6, 0.048)
@@ -471,7 +471,8 @@ export function makeArena(scene, lite) {
   }
   return {
     set,
-    update(t, game, venue) {
+    update(t, game, venue, netColor) {
+      updateNet(game, venue, netColor)
       rim.intensity = rimPower + (game.replaying ? 1.15 * (1 - game.progress) : 0)
       audience(t, game, venue)
       if (venue === 3) hall.wind.value = t

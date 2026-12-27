@@ -1,6 +1,5 @@
 import { grass, markCourt, verge } from './surfaces.js'
 import { paths } from './paving.js'
-import { courtNet } from './net.js'
 import { plantTrees } from './trees.js'
 import { groundShade, campusFixtures } from './lighting.js'
 import * as T from 'three'
@@ -194,8 +193,7 @@ function fence(root) {
   for (let i = 0; i < 68; i++) box(root, 0x343c40, 5 + i * 0.21, 1.34, -12.4, 0.039, 0.87, 0.041)
   box(root, 0x505154, 12, 1.76, -12.4, 15, 0.056, 0.065)
 }
-function net(root, flare) {
-  courtNet(root, 6.31, 0.033)
+function netPosts(root, flare) {
   const bulbs = new T.MeshBasicMaterial()
   const housing = new T.MeshBasicMaterial({ color: 0x493435 })
   const lights = group(root)
@@ -235,7 +233,7 @@ export function makeCampus(scene, r, lite, flare) {
   const fixtures = campusFixtures(root, flare)
   const shade = groundShade(root, trees)
   fence(root)
-  const netLights = net(root, flare)
+  const netLights = netPosts(root, flare)
   const soilWidth = lite ? 512 : 1024
   const soil = graphic(soilWidth, soilWidth * 2, (c, w, h) => grass(c, w, h, r))
   const strip = graphic(256, 256, (c, w, h) => {

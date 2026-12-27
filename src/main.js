@@ -1,7 +1,16 @@
 import { targetFor, dragTarget } from './aim.js'
 import { modeArt, wordmark } from './menu-art.js'
 import { equipment, uniform, rackets, colorSlots } from './equipment.js'
-import { periods, validPeriod, defaultPeriod, cameraZoom, zoomMin, zoomMax } from './environment.js'
+import {
+  defaultNetColor,
+  netColor,
+  periods,
+  validPeriod,
+  defaultPeriod,
+  cameraZoom,
+  zoomMin,
+  zoomMax,
+} from './environment.js'
 import { loadRigs } from './model.js'
 import { Online } from './online.js'
 import { Rally, athletes } from './sport.js'
@@ -36,6 +45,7 @@ try {
   Object.assign(opt, JSON.parse(localStorage.getItem('badminton1') || '{}'))
 } catch {}
 opt.zoom = cameraZoom(opt.zoom)
+opt.netColor = netColor(opt.netColor)
 opt.kit = equipment(opt.kit)
 const period = (value = opt.period) => (validPeriod(value) ? value : defaultPeriod())
 const persist = () => {
@@ -378,12 +388,13 @@ function setup() {
 function settings() {
   return title(
     tr('Settings', 'সেটিংস'),
-    choose('bn', 'Language • ভাষা', ['English', 'বাংলা']) +
+    choose('bn', 'Language • ভাষা', ['English', 'বাংলা'], 'toggle') +
       choose(
         'quality',
         tr('Graphics', 'গ্রাফিক্স'),
         tr(['Low', 'Medium', 'High', 'Ultra'], ['লো', 'মাঝারি', 'হাই', 'আল্ট্রা']),
       ) +
+      netPalette() +
       assistOptions() +
       choose('mute', tr('Sound', 'শব্দ'), tr(['On', 'Off'], ['চালু', 'বন্ধ']), 'toggle') +
       ['music', 'effects', 'crowd', 'voice']
@@ -449,6 +460,47 @@ let draft
 const racketLabels = () => tr(['Balanced', 'Control', 'Power'], ['ব্যালান্স', 'কন্ট্রোল', 'পাওয়ার'])
 const swatches = ['#fa4532', '#ffcb25', '#25d8be', '#376afc', '#af68fa', '#f9f4eb', '#16203a']
 const hex = (color) => '#' + color.toString(16).padStart(6, '0')
+const netColors = [
+  [defaultNetColor, 'Yellow', 'হলুদ'],
+  [0xfffaf0, 'White', 'সাদা'],
+  [0x35ebba, 'Mint', 'মিন্ট'],
+  [0x46caff, 'Sky blue', 'আকাশি'],
+  [0xb78aff, 'Violet', 'বেগুনি'],
+  [0xff5353, 'Red', 'লাল'],
+  [0x151b2c, 'Black', 'কালো'],
+]
+function netTintName(color) {
+  const preset = netColors.find(([value]) => value === color)
+  return preset ? tr(preset[1], preset[2]) : hex(color).toUpperCase()
+}
+function netPalette() {
+  const label = tr('Net color', 'নেটের রং')
+  const color = hex(opt.netColor)
+  return `<div class="setting net-colors" role="group" aria-label="${label}" style="--net:${color}">
+    <div class="net-label"><span>${label}</span>
+      <svg viewBox="0 0 98 24" aria-hidden="true">
+        <defs><pattern id="cord" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 2H4M2 0V4" fill="none" stroke="currentColor" stroke-opacity=".72" stroke-width=".75"/></pattern></defs>
+        <path fill="url(#cord)" stroke="currentColor" d="M4 3Q49 6 94 3V21H4Z"/>
+        <path fill="none" d="M4 3Q49 6 94 3" stroke="currentColor" stroke-width="2.5"/>
+        <path d="M3 0V24M95 0V24" stroke="#b5bdca" stroke-width="2.4"/>
+      </svg>
+      <output>${netTintName(opt.netColor)}</output>
+    </div>
+    <div class="palette">
+    ${netColors.map(([value, en, bn]) => `<button type="button" data-net="${hex(value)}" style="--chip:${hex(value)}" aria-label="${tr(en, bn)}" aria-pressed="${opt.netColor === value}"></button>`).join('')}
+    <label class="picker" style="--chip:var(--net)"><input type="color" id="netColor" value="${color}" aria-label="${tr('Custom net color', 'নেটের জন্য নিজের রং')}"></label>
+    </div></div>`
+}
+function changeNetColor(hexValue) {
+  opt.netColor = netColor(parseInt(hexValue.slice(1), 16))
+  const panel = $('.net-colors')
+  panel.style.setProperty('--net', hexValue)
+  panel.querySelector('output').textContent = netTintName(opt.netColor)
+  for (const chip of panel.querySelectorAll('[data-net]'))
+    chip.setAttribute('aria-pressed', chip.dataset.net === hexValue)
+  if ($('#netColor').value !== hexValue) $('#netColor').value = hexValue
+  persist()
+}
 function palette(slot, index, values) {
   const label = tr(['Racket', 'Jersey', 'Trim', 'Shorts'], ['র‍্যাকেট', 'জার্সি', 'বর্ডার', 'শর্টস'])[index]
   const color = hex(values[slot])
@@ -859,7 +911,7 @@ function activate(action) {
     return
   }
   if (action === 'play-live') {
-    location.assign('https://emonone2.github.io/badminton/?v=1.4')
+    location.assign('https://emonone2.github.io/badminton/?v=1.5')
     return
   }
   if (action === 'online') {
@@ -973,6 +1025,8 @@ function activate(action) {
 ui.addEventListener('click', (e) => {
   const model = e.target.closest('[data-racket]')
   if (model) return updateKit({ racket: +model.dataset.racket })
+  const tint = e.target.closest('[data-net]')
+  if (tint) return changeNetColor(tint.dataset.net)
   const chip = e.target.closest('button[data-color]')
   if (chip) return updateKit({ [chip.dataset.color]: parseInt(chip.dataset.value.slice(1), 16) })
   const a = e.target.closest('[data-do]')
@@ -983,6 +1037,7 @@ ui.addEventListener('click', (e) => {
 ui.addEventListener('input', (e) => {
   const el = e.target
   if (el.id === 'nickname') return updateKit({ nickname: el.value })
+  if (el.id === 'netColor') return changeNetColor(el.value)
   if (el.type === 'color') return updateKit({ [el.dataset.color]: parseInt(el.value.slice(1), 16) })
   if (el.type === 'range') {
     opt[el.id] = +el.value
@@ -992,6 +1047,7 @@ ui.addEventListener('input', (e) => {
   }
 })
 ui.addEventListener('change', (e) => {
+  if (e.target.id === 'netColor' && e.target.value !== hex(opt.netColor)) changeNetColor(e.target.value)
   if (e.target.type === 'range') audio.preview(e.target.id)
 })
 window.addEventListener(

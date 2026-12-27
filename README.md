@@ -4,11 +4,11 @@ Play singles in Bangla or English on a Three.js court. Choose a local opponent o
 
 ## Play now
 
-**[Android APK v1.4 ডাউনলোড করুন](https://github.com/emonone2/badminton/raw/refs/heads/main/downloads/BADMINTON.apk?v=1.4)** · Android 8.0+
+**[Android APK v1.5 ডাউনলোড করুন](https://github.com/emonone2/badminton/raw/refs/heads/main/downloads/BADMINTON.apk?v=1.5)** · Android 8.0+
 
-**[Play in your browser](https://emonone2.github.io/badminton/?v=1.4)** — open on mobile or desktop without downloading.
+**[Play in your browser](https://emonone2.github.io/badminton/?v=1.5)** — open on mobile or desktop without downloading.
 
-**[মোবাইলে সরাসরি খেলো](https://emonone2.github.io/badminton/?v=1.4)** — ডাউনলোড লাগবে না। বন্ধুর সঙ্গে খেলতে Online Multiplayer থেকে রুম তৈরি করে কোড শেয়ার করো। দুজনেই পেজ খোলা রাখো।
+**[মোবাইলে সরাসরি খেলো](https://emonone2.github.io/badminton/?v=1.5)** — ডাউনলোড লাগবে না। বন্ধুর সঙ্গে খেলতে Online Multiplayer থেকে রুম তৈরি করে কোড শেয়ার করো। দুজনেই পেজ খোলা রাখো।
 
 [Download the standalone game](https://github.com/emonone2/badminton/raw/refs/heads/main/index.html). Save as `BADMINTON.html` and open in a current browser with WebGL 2 and hardware acceleration. Some phone file viewers show a preview only. A hosted copy works directly in the browser. All solo modes, fonts, models and audio are bundled into the HTML.
 
@@ -19,7 +19,9 @@ Play singles in Bangla or English on a Three.js court. Choose a local opponent o
 - **Jump smash** a high return by jumping and pressing Smash as it comes within reach. Aim deep for a flatter, faster flight. A short target may require extra loft to clear the net. The speed shown in the replay is the simulated horizontal launch speed in km/h.
 - A winning jump smash or a regular smash winner starting at 19 m/s or faster triggers a 1.85-second slow-motion replay. An opponent’s return, net fault or shot out of bounds cancels the replay. Replays never award another point. The close camera follows the swing unless your device requests reduced motion.
 - The 3D athletes turn their heads to track the shuttle and use a two-joint arm solver to reach the contact point. Each customizable racket has a wrapped grip, a shaped frame, grommets and a 20 × 23 string bed.
-- Choose **Dusk** or **Night** on the home screen or in Match setup. You can switch during a local game from the pause menu. All venues start at night unless you chose dusk. Previous daylight settings fall back to night. On all four courts, the two hooded floodlights switch on at dusk. At night they cast a warm golden glow across the net and two moving shadows behind each player. At the Hall, the four lamps on each net post also light up at night. The yellow net extends to the ground on every court.
+- **সেটিংস → নেটের রং** থেকে রং বেছে নাও। রংধনু বোতাম চেপে নিজের পছন্দের রং দিতে পারবে। ম্যাচ চলাকালেও বিরতি দিয়ে বদলানো যায়।
+- **Settings → Net color** changes both the mesh and the binding. Choose one of seven colors or tap the rainbow picker for a custom shade. Tap yellow to restore the default. This preference is saved on your device and applies to all four venues, including online matches. Each player can use their own color.
+- Choose **Dusk** or **Night** on the home screen or in Match setup. You can switch during a local game from the pause menu. All venues start at night unless you chose dusk. Previous daylight settings fall back to night. On all four courts, the two hooded floodlights switch on at dusk. At night they cast a warm golden glow across the net and two moving shadows behind each player. At the Hall, the four lamps on each net post also light up at night. The net extends to the ground on every court and flexes on contact.
 - Zoom from **0.8× to 1.6×** with the buttons at the top of the court, a mouse wheel or a two-finger pinch on open court. Tap the number to reset to 1.0×. Time and zoom are saved in this browser.
 - Local Quick Match ends at seven points. Classic Singles and online matches use best of three games to 21, win by two, capped at 30. Street Tournament has three successive best-of-three matches of increasing difficulty.
 - The golden shuttle marks the server. The two bars under a name show games won. The opening camera move uses the existing countdown. System reduced-motion settings disable the camera sweep.
@@ -82,7 +84,7 @@ For another public Node host, use `npm ci --include=dev && npm run build` to bui
 - `npm run test:match` runs a real-time two-socket match lasting about 2½ minutes. Both clients must receive all 42 point events and the same 21–0, 21–0 result.
 - `npm run test:online` runs separate desktop and touch Chromium contexts through room creation, service, a point, recorded sound playback, pause, reconnect and leave.
 - `npm run test:aim` checks court taps, touch drags, cancellation, keyboard aiming, serving and score updates on a mobile viewport.
-- `npm run test:environment` checks time selection, zoom buttons, pinch, simultaneous movement and shot input, keyboard, wheel and settings persistence.
+- `npm run test:environment` checks net colors, time selection, zoom buttons, pinch, simultaneous movement and shot input, keyboard, wheel and settings persistence.
 - `npm run test:audio` exercises the mixer, controls and local gameplay.
 
 Install Playwright Chromium with `npx playwright install chromium`, or set `CHROMIUM_PATH` to an existing Chromium executable for the browser tests.
