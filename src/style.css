@@ -1654,7 +1654,7 @@ kbd {
   --mint: #6bf4cd;
   --line: 1px solid #bbd8ff38;
   position: absolute;
-  inset: calc(14px - min(var(--extra), 54px)) 17px calc(8px - min(var(--extra), 54px));
+  inset: calc(14px - min(var(--extra), 54px)) 17px calc(34px - min(var(--extra), 54px));
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -2003,17 +2003,22 @@ kbd {
 .home > .primary:after {
   right: -13px;
 }
-.home .liveLink {
-  gap: 4px;
-  color: #e0e8f6;
-  font-size: 14px;
-  height: 31px;
-  text-shadow: 0 1px 3px #040c20;
+#credit {
+  position: fixed;
+  bottom: env(safe-area-inset-bottom, 0px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  padding: 0 8px;
+  color: #e2e9f8;
+  font: 500 10px/20px Arial, sans-serif;
+  text-shadow: 0 1px 3px #000, 0 0 4px #000;
+  text-decoration-color: #ffffff70;
+  text-underline-offset: 2px;
+  white-space: nowrap;
 }
-.home .liveLink svg {
-  width: 15px;
-  height: 15px;
-  transform: rotate(-45deg);
+#credit:hover, #credit:focus-visible {
+  color: #ffcf60;
 }
 @media (prefers-reduced-motion: reduce) {
   .home,
@@ -2356,8 +2361,7 @@ kbd {
   .home .profile {
     --order: 5;
   }
-  .home > .primary,
-  .home .liveLink {
+  .home > .primary {
     --order: 6;
   }
   .arrive .shotlist .disc {

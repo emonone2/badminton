@@ -4,9 +4,9 @@
   <p><strong>ফজলুল হক হলের কোর্টে আজ কার সার্ভ?</strong></p>
   <p>3D singles under the floodlights · বাংলা ও English · Web & Android</p>
   <p>
-    <a href="https://emonone2.github.io/badminton/?v=1.6"><strong>▶ সরাসরি খেলো · Play now</strong></a>
+    <a href="https://emonone2.github.io/badminton/?v=1.7"><strong>▶ সরাসরি খেলো · Play now</strong></a>
     &nbsp; · &nbsp;
-    <a href="https://github.com/emonone2/badminton/raw/refs/heads/main/downloads/BADMINTON.apk?v=1.6"><strong>↓ Android APK v1.6</strong></a>
+    <a href="https://github.com/emonone2/badminton/raw/refs/heads/main/downloads/BADMINTON.apk?v=1.7"><strong>↓ Android APK v1.7</strong></a>
   </p>
   <p>ব্রাউজারে খেলতে ডাউনলোড লাগে না। APK-এর জন্য Android 8.0 বা পরের সংস্করণ লাগবে।</p>
 </div>
